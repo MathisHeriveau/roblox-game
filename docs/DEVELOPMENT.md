@@ -44,7 +44,9 @@ Roblox only shows uploaded assets, so the owner imports them (one time per chang
    `assets/models/roblox/Starling.rbxm`. Rojo maps that folder to `ReplicatedStorage.Models` and
    `StarlingBuilder` switches to the meshes (set a `YawOffset` attribute on the model if the face
    looks the wrong way).
-3. World props: same steps with `assets/models/decor.fbx`, model renamed `Decor`, saved as
+3. Star shards: same steps with `assets/models/shards.fbx`, model renamed `Shards`, saved as
+   `assets/models/roblox/Shards.rbxm` (`ShardBuilder` then cuts the gems from these meshes).
+4. World props: same steps with `assets/models/decor.fbx`, model renamed `Decor`, saved as
    `assets/models/roblox/Decor.rbxm`. The map then builds trees, crystals, basalt, pillars,
    arches, volcanoes, floating islands, bushes and pebbles from these meshes (`DecorMeshes`);
    without it, the Part props stay. Leave the importer's collision setting on its default so the

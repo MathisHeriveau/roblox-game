@@ -177,6 +177,97 @@ return function()
 	end)
 
 	describe("ShardBuilder", function()
+		-- A stand-in for the imported Blender meshes (assets/models/shards.fbx), away from the origin.
+		local function fakeShardTemplate(): Model
+			local template = Instance.new("Model")
+			template.Name = "Shards"
+			for index, name in { "Crystal", "Satellite", "CrownSpikes", "OrbitRing", "StarCrystal" } do
+				local piece = Instance.new("Part")
+				piece.Name = name
+				piece.Size = Vector3.new(1, 3.6, 1)
+				piece.CFrame = CFrame.new(40, 8, 40) + Vector3.new(if name == "Crystal" then 0 else 1, index * 0.1, 0)
+				piece.Parent = template
+			end
+			return template
+		end
+
+		it("builds the gem from the imported meshes, with the rarity's extra piece", function()
+			local template = fakeShardTemplate()
+			local container = Instance.new("Folder")
+			template.Parent = container
+			expect(ShardBuilder.meshTemplate(container)).to.equal(template)
+			for _, rarity in Rarities.list do
+				local parts = ShardBuilder.build(rarity.id, false, false, Vector3.new(5, 0, 5), template)
+				expect(parts.crystal.Name).to.equal("Crystal")
+				expect(parts.crystal:HasTag(ShardVisuals.CRYSTAL_TAG)).to.equal(true)
+				expect(parts.crystal.Material).to.equal(Enum.Material.Glass)
+				expect(parts.crystal.Color).to.equal(rarity.color)
+				expect(parts.crystal.CFrame.Position.Y).to.be.near(1.7, 1e-3)
+				expect(parts.crystal.Size.Y).to.be.near(3.6 * 0.8, 1e-3)
+				local core = parts.model:FindFirstChild("Core") :: BasePart
+				expect(core.Material).to.equal(Enum.Material.Neon)
+				expect(core.Size.Y < parts.crystal.Size.Y).to.equal(true)
+				local extra = ShardBuilder.meshExtra(rarity.id)
+				expect(#parts.gems).to.equal(if extra then 3 else 2)
+				if extra then
+					local piece = parts.model:FindFirstChild(extra) :: BasePart
+					expect(piece).to.be.ok()
+					-- 1 stud to the side in the template, scaled with the crystal.
+					local offset = parts.crystal.CFrame:ToObjectSpace(piece.CFrame).Position
+					expect(offset.Magnitude > 0.5).to.equal(true)
+					expect(piece.CanCollide).to.equal(false)
+				end
+				-- Same contract as the Part gem: welded to the crystal, hideable, movable.
+				for _, gem in parts.gems do
+					if gem ~= parts.crystal then
+						expect((gem:FindFirstChildOfClass("WeldConstraint") :: WeldConstraint).Part0).to.equal(
+							parts.crystal
+						)
+					end
+				end
+				ShardBuilder.setVisible(parts, false)
+				expect(core.Transparency).to.equal(1)
+				ShardBuilder.setVisible(parts, true)
+				expect(parts.crystal.Transparency).to.be.near(0.18, 1e-3)
+				ShardBuilder.placeAt(parts, Vector3.new(-3, 2, 9))
+				expect(parts.crystal.CFrame.Position.X).to.be.near(-3, 1e-3)
+				parts.model:Destroy()
+			end
+			container:Destroy()
+		end)
+
+		it("uses the star crystal for Cosmic and scales comet cores up", function()
+			local template = fakeShardTemplate()
+			local cosmic = ShardBuilder.build(6, false, false, Vector3.zero, template)
+			-- The shell keeps the name Crystal (clients find it by tag and name).
+			expect(cosmic.crystal.Name).to.equal("Crystal")
+			expect(cosmic.model:FindFirstChild("StarCrystal")).to.equal(nil)
+			cosmic.model:Destroy()
+			local comet = ShardBuilder.build(1, false, true, Vector3.zero, template)
+			expect(comet.crystal.Size.Y).to.be.near(3.6 * 0.8 * 1.7, 1e-3)
+			comet.model:Destroy()
+		end)
+
+		it("falls back to the Part gem when a needed piece is missing", function()
+			local template = fakeShardTemplate()
+			local ring = template:FindFirstChild("OrbitRing") :: Instance
+			ring:Destroy()
+			local mythic = ShardBuilder.build(5, false, false, Vector3.zero, template)
+			expect(mythic.model:FindFirstChild("Cap")).to.be.ok()
+			expect(mythic.model:FindFirstChild("Orbit")).to.be.ok()
+			mythic.model:Destroy()
+			-- Other rarities still use the meshes.
+			local common = ShardBuilder.build(1, false, false, Vector3.zero, template)
+			expect(common.model:FindFirstChild("Cap")).to.equal(nil)
+			common.model:Destroy()
+			-- Without any template the Part gem is built (no Models folder in tests).
+			if ShardBuilder.meshTemplate() == nil then
+				local plain = ShardBuilder.build(1, false, false, Vector3.zero)
+				expect(plain.model:FindFirstChild("Cap")).to.be.ok()
+				plain.model:Destroy()
+			end
+		end)
+
 		it("builds a hidden-able, movable gem with a beacon", function()
 			local parts = ShardBuilder.build(3, true, false, Vector3.new(10, 5, -4))
 			expect(parts.model:HasTag(ShardVisuals.SHARD_TAG)).to.equal(true)

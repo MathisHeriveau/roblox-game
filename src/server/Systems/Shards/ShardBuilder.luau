@@ -11,6 +11,11 @@
 	when carried. Anchoring, placement and visibility go through this module (setAnchored,
 	placeAt, setVisible). Clients spin anchored shards via their model pivot.
 	Preview the result with `make preview-models`.
+
+	Meshes: once the owner imports assets/models/shards.fbx (tools/models/shards.py) as
+	ReplicatedStorage.Models.Shards (docs/DEVELOPMENT.md, "Art assets"), the gem is built from the
+	cut-crystal meshes instead (glass shell + neon core + the rarity's extra piece). Same parts
+	contract either way: crystal, beacon, gems.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,6 +37,11 @@ local SHELL_TRANSPARENCY = 0.18
 local GOLD = Color3.fromRGB(255, 200, 48)
 
 local ShardBuilder = {}
+
+-- The imported crystal is 3.6 studs long; 0.8 matches the Part crystal's height (caps included).
+local MESH_SCALE = 0.8
+local MESH_CORE_SCALE = 0.6
+local ORBIT_COLOR = Color3.fromRGB(160, 255, 210)
 
 ShardBuilder.TAG = ShardVisuals.SHARD_TAG
 ShardBuilder.CRYSTAL_TAG = ShardVisuals.CRYSTAL_TAG
@@ -108,7 +118,116 @@ local function crystalBody(
 	return shell
 end
 
-function ShardBuilder.build(rarityId: number, shiny: boolean, isComet: boolean, position: Vector3): ShardParts
+-- The imported mesh template, if any (`container` overrides ReplicatedStorage.Models in tests).
+function ShardBuilder.meshTemplate(container: Instance?): Model?
+	local models = container or ReplicatedStorage:FindFirstChild("Models")
+	local template = models and models:FindFirstChild("Shards")
+	if template and template:IsA("Model") and template:FindFirstChild("Crystal", true) then
+		return template
+	end
+	return nil
+end
+
+-- Extra mesh piece per rarity (Cosmic replaces the crystal itself with the star crystal).
+function ShardBuilder.meshExtra(rarityId: number): string?
+	if rarityId == 2 or rarityId == 3 then
+		return "Satellite"
+	elseif rarityId == 4 then
+		return "CrownSpikes"
+	elseif rarityId == 5 then
+		return "OrbitRing"
+	end
+	return nil
+end
+
+local function meshGem(model: Model, gems: { BasePart }, source: BasePart, props: { [string]: any }): BasePart
+	local part = source:Clone()
+	for _, child in part:GetChildren() do
+		child:Destroy()
+	end
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	for key, value in props do
+		(part :: any)[key] = value
+	end
+	part:SetAttribute("BaseTransparency", part.Transparency)
+	part.Parent = model
+	table.insert(gems, part)
+	return part
+end
+
+-- Mesh gem around `origin`; returns the shell (the crystal) or nil if a piece is missing.
+local function meshBody(
+	template: Model,
+	model: Model,
+	gems: { BasePart },
+	origin: CFrame,
+	s: number,
+	rarityId: number,
+	color: Color3
+): BasePart?
+	local mainName = if rarityId == 6 then "StarCrystal" else "Crystal"
+	local main = template:FindFirstChild(mainName, true)
+	local extraName = ShardBuilder.meshExtra(rarityId)
+	local extra = if extraName then template:FindFirstChild(extraName, true) else nil
+	if not (main and main:IsA("BasePart")) or (extraName ~= nil and not (extra and extra:IsA("BasePart"))) then
+		return nil
+	end
+	local scale = MESH_SCALE * s
+	-- The main piece sits exactly on `origin` (placeAt and the client spin assume it); the extra
+	-- keeps its modelled offset from it, scaled with it.
+	local function placed(source: BasePart, factor: number): (CFrame, Vector3)
+		local offset = main.CFrame:ToObjectSpace(source.CFrame)
+		return origin * CFrame.new(offset.Position * scale) * offset.Rotation, source.Size * scale * factor
+	end
+	local shellCFrame, shellSize = placed(main, 1)
+	local shell = meshGem(model, gems, main, {
+		Name = "Crystal",
+		CFrame = shellCFrame,
+		Size = shellSize,
+		Color = color,
+		Material = Enum.Material.Glass,
+		Reflectance = 0.15,
+		Transparency = SHELL_TRANSPARENCY,
+	})
+	local coreCFrame, coreSize = placed(main, MESH_CORE_SCALE)
+	meshGem(model, gems, main, {
+		Name = "Core",
+		CFrame = coreCFrame,
+		Size = coreSize,
+		Color = color,
+		Material = Enum.Material.Neon,
+	})
+	if extra and extra:IsA("BasePart") then
+		local extraCFrame, extraSize = placed(extra, 1)
+		local style: { Color: Color3, Material: Enum.Material, Transparency: number? } = if extraName
+				== "CrownSpikes"
+			then { Color = GOLD, Material = Enum.Material.Neon }
+			elseif extraName == "OrbitRing" then { Color = ORBIT_COLOR, Material = Enum.Material.Neon }
+			else { Color = color, Material = Enum.Material.Glass, Transparency = SHELL_TRANSPARENCY }
+		meshGem(model, gems, extra, {
+			Name = extraName,
+			CFrame = extraCFrame,
+			Size = extraSize,
+			Color = style.Color,
+			Material = style.Material,
+			Transparency = style.Transparency or 0,
+		})
+	end
+	return shell
+end
+
+-- `template` overrides the imported mesh lookup (tests); without meshes the Part gem is built.
+function ShardBuilder.build(
+	rarityId: number,
+	shiny: boolean,
+	isComet: boolean,
+	position: Vector3,
+	template: Model?
+): ShardParts
 	local rarity = Rarities.get(rarityId)
 	local s = scaleOf(isComet)
 	local gems: { BasePart } = {}
@@ -120,10 +239,14 @@ function ShardBuilder.build(rarityId: number, shiny: boolean, isComet: boolean, 
 	model:SetAttribute("IsComet", isComet)
 
 	local origin = ShardBuilder.crystalCFrame(position, isComet)
-	local crystal = crystalBody(model, gems, origin, s, rarity.color, true)
+	local meshes = template or ShardBuilder.meshTemplate()
+	local meshCrystal = if meshes then meshBody(meshes, model, gems, origin, s, rarityId, rarity.color) else nil
+	local crystal: BasePart = meshCrystal or crystalBody(model, gems, origin, s, rarity.color, true)
 	crystal:AddTag(ShardBuilder.CRYSTAL_TAG)
 
-	if rarityId == 2 or rarityId == 3 then
+	-- Part extras only: the mesh pieces already carry the rarity's extra.
+	local partExtras = if meshCrystal then 0 else rarityId
+	if partExtras == 2 or partExtras == 3 then
 		crystalBody(
 			model,
 			gems,
@@ -132,7 +255,7 @@ function ShardBuilder.build(rarityId: number, shiny: boolean, isComet: boolean, 
 			rarity.color,
 			false
 		)
-	elseif rarityId == 4 then
+	elseif partExtras == 4 then
 		for index = 0, 6 do
 			local angle = math.rad(index * (360 / 7))
 			gemPart(model, gems, {
@@ -144,7 +267,7 @@ function ShardBuilder.build(rarityId: number, shiny: boolean, isComet: boolean, 
 				Material = Enum.Material.Neon,
 			})
 		end
-	elseif rarityId == 5 then
+	elseif partExtras == 5 then
 		local orbit = origin * CFrame.Angles(math.rad(70), 0, math.rad(18))
 		for index = 0, 13 do
 			local angle = math.rad(index * (360 / 14))
@@ -157,7 +280,7 @@ function ShardBuilder.build(rarityId: number, shiny: boolean, isComet: boolean, 
 				Material = Enum.Material.Neon,
 			})
 		end
-	elseif rarityId == 6 then
+	elseif partExtras == 6 then
 		crystalBody(
 			model,
 			gems,
