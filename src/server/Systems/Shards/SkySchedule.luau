@@ -2,6 +2,8 @@
 --[[
 	SkySchedule — pure decisions for meteor showers and comets: how many shards, where they land
 	and what rarity they are. Driven by an injected Prng so every outcome is reproducible in tests.
+	Also the welcome drop: a brand-new player's first shards land in the meadow right outside
+	their base (playtest #5: the nearest grabbable shard was 108 studs away, most were locked).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -152,6 +154,48 @@ function SkySchedule.cometImpacts(
 			shiny = SkySchedule.rollShiny(rng),
 			isComet = false,
 		})
+	end
+	return impacts
+end
+
+-- Welcome drop: `count` common shards on free first-zone tiles closest to (x, z), at least
+-- `minDistance` studs from it (outside the base) and `spacing` studs from each other.
+function SkySchedule.starterImpacts(
+	layout: MapLayout.Layout,
+	x: number,
+	z: number,
+	count: number,
+	minDistance: number,
+	spacing: number,
+	isFree: (MapLayout.Tile) -> boolean
+): { Impact }
+	local candidates = {}
+	local meadow: { MapLayout.Tile } = layout.impactCandidates[1] or {}
+	for _, tile in meadow do
+		local distance = math.sqrt((tile.x - x) ^ 2 + (tile.z - z) ^ 2)
+		if distance >= minDistance and isFree(tile) then
+			table.insert(candidates, { tile = tile, distance = distance })
+		end
+	end
+	table.sort(candidates, function(a, b)
+		return a.distance < b.distance
+	end)
+	local impacts: { Impact } = {}
+	for _, candidate in candidates do
+		if #impacts >= count then
+			break
+		end
+		local tile = candidate.tile
+		local apart = true
+		for _, impact in impacts do
+			if math.sqrt((impact.tile.x - tile.x) ^ 2 + (impact.tile.z - tile.z) ^ 2) < spacing then
+				apart = false
+				break
+			end
+		end
+		if apart then
+			table.insert(impacts, { tile = tile, rarity = 1, shiny = false, isComet = false })
+		end
 	end
 	return impacts
 end

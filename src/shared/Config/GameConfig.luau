@@ -97,6 +97,12 @@ local GameConfig = {
 		CometImpactDelaySeconds = 2.6,
 		-- Extra regular shards blasted around a comet crater.
 		CometScatter = 6,
+		-- Welcome drop for a player who never delivered a shard: common shards in the meadow just
+		-- outside their base, a few seconds after joining (they fall as meteors).
+		StarterShards = 3,
+		StarterDelaySeconds = 6,
+		StarterMinDistance = 24,
+		StarterSpacing = 12,
 	}),
 
 	Carry = table.freeze({

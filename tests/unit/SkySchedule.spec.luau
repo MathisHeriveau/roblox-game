@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local BaseLayout = require(ServerScriptService.Server.Systems.Base.BaseLayout)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local MapLayout = require(ServerScriptService.Server.Systems.Map.MapLayout)
 local Prng = require(ReplicatedStorage.Shared.Utils.Prng)
@@ -88,6 +89,68 @@ return function()
 				return false
 			end)
 			expect(#impacts).to.equal(0)
+		end)
+	end)
+
+	describe("SkySchedule.starterImpacts (playtest #5: first shards were 108 studs away)", function()
+		local plots = BaseLayout.generate(GameConfig.Base)
+
+		it("drops commons in the meadow just outside every base", function()
+			for _, plot in plots do
+				local impacts = SkySchedule.starterImpacts(
+					layout,
+					plot.x,
+					plot.z,
+					events.StarterShards,
+					events.StarterMinDistance,
+					events.StarterSpacing,
+					always
+				)
+				expect(#impacts).to.equal(events.StarterShards)
+				for _, impact in impacts do
+					expect(impact.tile.tier).to.equal(1)
+					expect(impact.rarity).to.equal(1)
+					expect(impact.isComet).to.equal(false)
+					local distance = math.sqrt((impact.tile.x - plot.x) ^ 2 + (impact.tile.z - plot.z) ^ 2)
+					expect(distance >= events.StarterMinDistance).to.equal(true)
+					-- A short walk, not a trek across the meadow.
+					expect(distance < 70).to.equal(true)
+				end
+			end
+		end)
+
+		it("spaces the shards apart and skips busy tiles", function()
+			local plot = plots[1]
+			local busy: { [MapLayout.Tile]: boolean } = {}
+			local first = SkySchedule.starterImpacts(layout, plot.x, plot.z, 1, events.StarterMinDistance, 12, always)
+			busy[first[1].tile] = true
+			local impacts = SkySchedule.starterImpacts(
+				layout,
+				plot.x,
+				plot.z,
+				3,
+				events.StarterMinDistance,
+				12,
+				function(tile)
+					return not busy[tile]
+				end
+			)
+			for i, a in impacts do
+				expect(busy[a.tile]).to.equal(nil)
+				for j, b in impacts do
+					if i ~= j then
+						local apart = math.sqrt((a.tile.x - b.tile.x) ^ 2 + (a.tile.z - b.tile.z) ^ 2)
+						expect(apart >= 12).to.equal(true)
+					end
+				end
+			end
+		end)
+
+		it("returns nothing when no tile is free", function()
+			local none = SkySchedule.starterImpacts(layout, 0, 0, 3, 24, 12, function()
+				return false
+			end)
+			expect(#none).to.equal(0)
 		end)
 	end)
 end

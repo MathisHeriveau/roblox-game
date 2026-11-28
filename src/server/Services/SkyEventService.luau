@@ -3,6 +3,8 @@
 	SkyEventService — the heartbeat of Comet Raiders: meteor showers and comets.
 
 	  - At boot a handful of shards are scattered so the island is never empty.
+	  - A player who never delivered a shard gets a welcome drop: a few commons fall in the
+	    meadow right outside their base (SkySchedule.starterImpacts).
 	  - Every MeteorIntervalSeconds a shower drops shards across the zones (more players = more).
 	  - Every CometIntervalSeconds a comet is announced CometWarningSeconds ahead (banner + target
 	    marker for everyone), then crashes and leaves a rare comet core plus scattered shards.
@@ -21,8 +23,10 @@ local Log = require(ReplicatedStorage.Shared.Utils.Log)
 local Prng = require(ReplicatedStorage.Shared.Utils.Prng)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 local Server = ServerScriptService.Server
+local BaseService = require(Server.Services.BaseService)
 local MapService = require(Server.Services.MapService)
 local Notifier = require(Server.Systems.Notifier)
+local PlayerDataService = require(Server.Services.PlayerDataService)
 local ServerNet = require(Server.Systems.ServerNet)
 local ShardService = require(Server.Services.ShardService)
 local SkySchedule = require(Server.Systems.Shards.SkySchedule)
@@ -58,12 +62,48 @@ local function launchMeteors(count: number, delay: number)
 	end
 end
 
+-- New players: their first shards fall right outside their base (only the newcomer sees the
+-- meteors; everyone can see and grab the shards once they land).
+local function welcomeDrop(player: Player)
+	local refs = BaseService.getPlot(player)
+	if refs == nil or player.Parent ~= Players then
+		return
+	end
+	local impacts = SkySchedule.starterImpacts(
+		MapService.getLayout(),
+		refs.plot.x,
+		refs.plot.z,
+		events.StarterShards,
+		events.StarterMinDistance,
+		events.StarterSpacing,
+		ShardService.isTileFree
+	)
+	local payload = {}
+	for _, impact in impacts do
+		if ShardService.spawnAt(impact.tile, impact.rarity, impact.shiny, false, events.ImpactDelaySeconds) then
+			table.insert(payload, { position = tilePosition(impact), rarity = impact.rarity })
+		end
+	end
+	if #payload > 0 then
+		ServerNet.fireClient(
+			"WorldEvent",
+			player,
+			{ kind = "meteors", impacts = payload, impactAt = serverNow() + events.ImpactDelaySeconds }
+		)
+	end
+end
+
 function SkyEventService.init(_self: any)
 	-- Everything happens in start(): shards need the running ShardService loop.
 end
 
 function SkyEventService.start(_self: any)
 	launchMeteors(events.InitialShards, 0)
+	PlayerDataService.loaded:connect(function(player, data)
+		if data.stats.shardsDelivered == 0 then
+			task.delay(events.StarterDelaySeconds, welcomeDrop, player)
+		end
+	end)
 
 	local nextMeteor = serverNow() + 20
 	local nextComet = serverNow() + events.CometIntervalSeconds
