@@ -77,6 +77,11 @@ function PlayerStateService.toState(
 		indexCount = indexCount,
 		dailyNextClaimAt = if canClaim then 0 else now + wait,
 		dailyNextDay = Economy.nextDailyDay(data.dailyLastClaim, data.dailyStreak, now),
+		settings = {
+			sounds = data.settings.sounds,
+			effects = data.settings.effects,
+			guide = data.settings.guide,
+		},
 	}
 end
 

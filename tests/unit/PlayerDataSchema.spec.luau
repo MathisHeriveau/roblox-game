@@ -57,6 +57,41 @@ return function()
 			expect(data.dailyStreak).to.equal(0)
 		end)
 
+		-- Regression (playtest #10): settings were per session only and reset on every rejoin.
+		it("migrates v4 records to v5: settings are saved, everything on by default", function()
+			local data = migrated(PlayerRecords.legacyV4())
+			expect(data.coins).to.equal(777)
+			expect(data.dailyStreak).to.equal(2)
+			expect(data.settings.sounds).to.equal(true)
+			expect(data.settings.effects).to.equal(true)
+			expect(data.settings.guide).to.equal(true)
+			expect(PlayerDataSchema.defaults().settings.guide).to.equal(true)
+		end)
+
+		it("keeps a saved setting through a save and a reload", function()
+			local data = PlayerDataSchema.defaults()
+			data.settings.sounds = false
+			local ok, loaded = PlayerDataSchema.migrate(PlayerDataSchema.deepCopy(data), PlayerDataSchema.VERSION)
+			expect(ok).to.equal(true)
+			expect((loaded :: PlayerDataSchema.PlayerData).settings.sounds).to.equal(false)
+			expect((loaded :: PlayerDataSchema.PlayerData).settings.guide).to.equal(true)
+		end)
+
+		it("rejects malformed settings", function()
+			local data = PlayerDataSchema.defaults()
+			data.settings = nil :: any
+			expect((PlayerDataSchema.validate(data))).to.equal(false)
+			data = PlayerDataSchema.defaults()
+			data.settings.sounds = "off" :: any
+			expect((PlayerDataSchema.validate(data))).to.equal(false)
+			data = PlayerDataSchema.defaults()
+			data.settings.guide = nil :: any
+			expect((PlayerDataSchema.validate(data))).to.equal(false)
+			data = PlayerDataSchema.defaults();
+			(data.settings :: any).volume = true
+			expect((PlayerDataSchema.validate(data))).to.equal(false)
+		end)
+
 		it("rejects malformed Index and daily fields", function()
 			local data = PlayerDataSchema.defaults()
 			data.discovered = { r7 = true }

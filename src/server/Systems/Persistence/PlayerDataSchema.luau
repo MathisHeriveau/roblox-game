@@ -11,11 +11,13 @@
 	  - Everything loaded is validated; invalid data is reported, never "repaired" by overwriting.
 
 	History: v1 coins only · v2 + stats · v3 Comet Raiders progression (vault, xp, rebirths, zones,
-	upgrades, Starlings, lastSeen, more stats) · v4 Starling Index + daily reward streak.
+	upgrades, Starlings, lastSeen, more stats) · v4 Starling Index + daily reward streak ·
+	v5 saved ⚙️ settings (before: per session, reset on every rejoin).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlayerSettings = require(ReplicatedStorage.Shared.Config.PlayerSettings)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
@@ -47,6 +49,8 @@ export type PlayerData = {
 	-- os.time() of the last daily reward claim (0 = never) and the current streak day.
 	dailyLastClaim: number,
 	dailyStreak: number,
+	-- ⚙️ preferences (sounds, effects, guide beam), applied by the client when it joins.
+	settings: PlayerSettings.Settings,
 	stats: {
 		collectiblesCollected: number,
 		sessions: number,
@@ -63,7 +67,7 @@ local MAX_STARLINGS = 4 + (Upgrades.get("slots") :: Upgrades.Upgrade).maxLevel
 
 local PlayerDataSchema = {}
 
-PlayerDataSchema.VERSION = 4
+PlayerDataSchema.VERSION = 5
 PlayerDataSchema.MAX_STARLINGS = MAX_STARLINGS
 
 function PlayerDataSchema.defaults(): PlayerData
@@ -79,6 +83,7 @@ function PlayerDataSchema.defaults(): PlayerData
 		discovered = {},
 		dailyLastClaim = 0,
 		dailyStreak = 0,
+		settings = PlayerSettings.defaults(),
 		stats = {
 			collectiblesCollected = 0,
 			sessions = 0,
@@ -137,6 +142,11 @@ local MIGRATIONS: { [number]: (data: any) -> any } = {
 		end
 		data.dailyLastClaim = 0
 		data.dailyStreak = 0
+		return data
+	end,
+	-- v4 -> v5: settings are saved. Everyone starts with the defaults (everything on).
+	[4] = function(data: any): any
+		data.settings = { sounds = true, effects = true, guide = true }
 		return data
 	end,
 }
@@ -210,6 +220,9 @@ function PlayerDataSchema.validate(data: unknown): (boolean, string?)
 	end
 	if entries > Rarities.COUNT * 2 then
 		return false, "discovered has too many entries"
+	end
+	if not PlayerSettings.isSettings(record.settings) then
+		return false, "settings must hold exactly the known keys, as booleans"
 	end
 	if not isIntegerInRange(record.zoneTier, 1, Zones.COUNT) then
 		return false, `zoneTier must be an integer within [1, {Zones.COUNT}]`

@@ -21,6 +21,7 @@ Lifecycle.boot({
 	require(Services.SkyEventService),
 	require(Services.ShopService),
 	require(Services.DailyService),
+	require(Services.SettingsService),
 	require(Services.CharacterService),
 	require(Services.RaidService),
 	require(Services.BumpService),

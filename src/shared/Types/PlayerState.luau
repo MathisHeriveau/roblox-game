@@ -6,6 +6,8 @@
 	what each client may see; never send the raw persisted record to clients.
 ]]
 
+local PlayerSettings = require(script.Parent.Parent.Config.PlayerSettings)
+
 export type PlayerState = {
 	coins: number,
 	vault: number,
@@ -39,6 +41,8 @@ export type PlayerState = {
 	-- Daily reward: unix time when the next claim opens (0 = now) and the day it would be.
 	dailyNextClaimAt: number,
 	dailyNextDay: number,
+	-- Saved ⚙️ preferences; the client applies them once, when it joins.
+	settings: PlayerSettings.Settings,
 }
 
 local PlayerStateTypes = {}
@@ -76,7 +80,9 @@ function PlayerStateTypes.isPlayerState(value: unknown): boolean
 			return false
 		end
 	end
-	return type(state.upgrades) == "table" and type(state.discovered) == "table"
+	return type(state.upgrades) == "table"
+		and type(state.discovered) == "table"
+		and PlayerSettings.isSettings(state.settings)
 end
 
 return table.freeze(PlayerStateTypes)

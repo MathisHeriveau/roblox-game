@@ -4,6 +4,8 @@
 
 	Other controllers read `StateController.get()` and subscribe to `StateController.changed`
 	(connect in init: the signal exists before any controller starts).
+	The first snapshot also brings the saved ⚙️ settings: they are applied once, after which the
+	client's own toggles win (a push racing a toggle must not flip it back).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ClientNet = require(ReplicatedStorage.Shared.Net.ClientNet)
 local Log = require(ReplicatedStorage.Shared.Utils.Log)
 local PlayerStateTypes = require(ReplicatedStorage.Shared.Types.PlayerState)
+local Settings = require(script.Parent.Parent.Settings)
 local Signal = require(ReplicatedStorage.Shared.Utils.Signal)
 
 type PlayerState = PlayerStateTypes.PlayerState
@@ -30,6 +33,9 @@ local function accept(value: unknown)
 		return
 	end
 	local state = value :: PlayerState
+	if current == nil then
+		Settings.load(state.settings)
+	end
 	current = state
 	StateController.changed:fire(state)
 end

@@ -33,6 +33,8 @@ local ServerConfig = {
 		RequestPurchaseRateLimit = table.freeze({ capacity = 8, refillPerSecond = 3 } :: RateLimiter.Options),
 		RequestBumpRateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 } :: RateLimiter.Options),
 		ClaimDailyRateLimit = table.freeze({ capacity = 3, refillPerSecond = 0.2 } :: RateLimiter.Options),
+		-- A few quick toggles in a row are fine; every accepted one marks the save dirty.
+		SetSettingRateLimit = table.freeze({ capacity = 6, refillPerSecond = 1 } :: RateLimiter.Options),
 		-- Minimum seconds between two PlayerState pushes to the same client (coalescing).
 		StatePushIntervalSeconds = 0.2,
 	}),

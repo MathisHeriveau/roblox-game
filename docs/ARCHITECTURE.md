@@ -50,6 +50,7 @@ Server (src/server/init.server.luau)
   SkyEventService     initial shards, meteor showers, comets (Workspace attributes for countdowns)
   ShopService         RequestPurchase: upgrades, zone unlocks, rebirth
   DailyService        ClaimDaily: 7-day daily gift streak (amounts scale with income)
+  SettingsService     SetSetting: saves the ⚙️ preferences with the player's data
   CharacterService    WalkSpeed = Speed upgrade x carry slowdown x modifiers
   RaidService         steal Starlings from open bases, carry them home, recover on bump/death
   BumpService         RequestBump: nearest valid carrier drops a shard + knockback
@@ -109,7 +110,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `Systems/Shards/SkySchedule`, `ShardBuilder` | Pure meteor/comet scheduling (counts, tiles, rarities) on an injected Prng; shard and comet core models. |
 | `Systems/Raid/RaidRules` | Pure raid decisions: who can steal from whom (locks, beginner protection, busy, distance), base locks. |
 | `Systems/Hazards/HazardRules` | Pure: `safe` / `lava` / `void` for a character root height and the tile under it. |
-| `Systems/Persistence/*` | `PlayerDataSchema` (v4, migrations, validation), `StoreTypes`, `RobloxDataStore`, `InMemoryStore`, session-locked `SessionStore`. |
+| `Systems/Persistence/*` | `PlayerDataSchema` (v5, migrations, validation), `StoreTypes`, `RobloxDataStore`, `InMemoryStore`, session-locked `SessionStore`. |
 | `Services/*` | The engine glue listed in the boot sequence. Each header documents its public API. |
 
 ### Client (`StarterPlayerScripts.Client`)
@@ -120,7 +121,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `UI/Create`, `UI/Theme`, `UI/Layers`, `UI/Modal` | Declarative Instance factory; art style helpers (candy gradient, gloss) and `scaleFor(viewport)`; one table of ScreenGui `DisplayOrder`s (HUD < base status < toasts < panels = shop < title); at most one modal open at a time. |
 | `UI/Components/*` | `CoinPill`, `LevelBadge` (star), `CarryIndicator`, `PillButton` (wide candy button), `RoundButton` (round icon button), `Panel` (modal window; `Panel.connect` wires its clicks), `Logo`, `ShopCard`, `Toast`, `EventBanner` (countdowns + comet banner), `ZoneBanner`. Pure Instance construction, tested headlessly. |
 | `Menu/MenuViews` | Pure view models of the menu panels (Index, Daily, Stats, Leaderboard, Events). |
-| `Settings` | Local per-session toggles (sounds, effects, guide beam) read by `Sfx`, `Vfx`, `HomeGuideController`. |
+| `Settings` | The ⚙️ toggles (sounds, effects, guide beam) read by `Sfx`, `Vfx`, `HomeGuideController`. Saved: `StateController` loads them from the first `PlayerState`, the panel sends each toggle with `SetSetting` (keys in `Shared/Config/PlayerSettings`). |
 | `Hud/ZoneAnnouncer` | Pure: which zone changes get the zone banner (never the zone you spawn in) and its texts. |
 | `Hud/CometTracker` | Pure: comet banner state from the warning until a few seconds after the crash. |
 | `Bases/PromptFilter` | Hides Steal/Lock prompts locally without losing the server's `Enabled` value. |
@@ -165,6 +166,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `RequestPurchase` | Function | Client → server | `kind ∈ {upgrade, zone, rebirth}`, `id?` letters only, ≤ 16 chars | 8 burst, 3/s |
 | `ClaimDaily` | Function | Client → server | `Guard.tuple()` (server decides eligibility and amount) | 3 burst, 0.2/s |
 | `RequestBump` | Event | Client → server | `Guard.tuple()` (server picks the target) | 3 burst, 1/s |
+| `SetSetting` | Event | Client → server | `key ∈ PlayerSettings.KEYS`, `value` boolean, exact arity (only affects the sender's own client) | 6 burst, 1/s |
 | `Notify` | Event | Server → client | client checks types and length | n/a |
 | `WorldEvent` | Event | Server → client(s) | cosmetic only (`meteors`, `cometWarning`, `cometImpact`, `raid`, `bump`) | n/a |
 | `Knockback` | Event | Server → one client | client applies a bounded impulse | n/a |
@@ -192,11 +194,11 @@ Record per key `player_<UserId>` in DataStore `PlayerData_v1`:
 { schemaVersion: number, data: PlayerData, session: { jobId, lockedAt }?, updatedAt: number }
 ```
 
-Schema **v4**: `coins, vault, xp, rebirths, zoneTier, upgrades { speed, carry, magnet, slots },
+Schema **v5**: `coins, vault, xp, rebirths, zoneTier, upgrades { speed, carry, magnet, slots },
 starlings { rarity, shiny }[], lastSeen, discovered { [r1..r6 / r1s..r6s]: true },
-dailyLastClaim, dailyStreak, stats { collectiblesCollected, sessions, shardsDelivered,
-bumpsLanded, cometsCaught }` (migrations v1 → v2 → v3 → v4 kept; v3 → v4 counts owned Starlings
-as discovered).
+dailyLastClaim, dailyStreak, settings { sounds, effects, guide }, stats { collectiblesCollected,
+sessions, shardsDelivered, bumpsLanded, cometsCaught }` (migrations v1 → v2 → v3 → v4 → v5 kept;
+v3 → v4 counts owned Starlings as discovered; v4 → v5 starts everyone with every setting on).
 
 - **Load** (UpdateAsync): refuse while another live server holds the lock (retry with backoff,
   then kick); take over locks older than 30 min; migrate; refuse corrupt or newer-schema data

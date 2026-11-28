@@ -1,14 +1,18 @@
 --!strict
 --[[
-	Settings — local, per-session player preferences (⚙️ panel). Effects and sounds read these
-	flags; `changed` fires with the key that changed.
+	Settings — the player's ⚙️ preferences on this client. Effects and sounds read these flags;
+	`changed` fires with the key that changed.
+
+	Saved with the player's data (PlayerSettings, SettingsService): StateController loads the saved
+	values from the first PlayerState, and the ⚙️ panel sends every toggle with SetSetting.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlayerSettings = require(ReplicatedStorage.Shared.Config.PlayerSettings)
 local Signal = require(ReplicatedStorage.Shared.Utils.Signal)
 
-export type Key = "sounds" | "effects" | "guide"
+export type Key = PlayerSettings.Key
 
 local Settings = {
 	changed = Signal.new() :: Signal.Signal<Key>,
@@ -19,25 +23,30 @@ local Settings = {
 	}),
 }
 
-local values: { [Key]: boolean } = {
-	sounds = true,
-	effects = true,
-	guide = true,
-}
+local values: PlayerSettings.Settings = PlayerSettings.defaults()
 
 function Settings.get(key: Key): boolean
-	return values[key]
+	return (values :: any)[key]
 end
 
 function Settings.set(key: Key, value: boolean)
-	if values[key] ~= value then
-		values[key] = value
+	if PlayerSettings.apply(values, key, value) then
 		Settings.changed:fire(key)
 	end
 end
 
 function Settings.toggle(key: Key)
-	Settings.set(key, not values[key])
+	Settings.set(key, not Settings.get(key))
+end
+
+-- Applies saved values (from the server: still untrusted). Malformed input changes nothing.
+function Settings.load(saved: unknown)
+	if not PlayerSettings.isSettings(saved) then
+		return
+	end
+	for _, key in PlayerSettings.KEYS do
+		Settings.set(key :: Key, (saved :: any)[key])
+	end
 end
 
 return Settings

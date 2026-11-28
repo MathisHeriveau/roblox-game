@@ -35,6 +35,10 @@ local definitions: { [string]: Definition } = {
 	-- daily reward; eligibility and amount are decided by the server (Economy.claimDaily).
 	ClaimDaily = table.freeze({ kind = "Function", direction = "ClientToServer" } :: Definition),
 
+	-- Client -> server. Args: (key: PlayerSettings.Key, value: boolean). Saves one ⚙️ preference;
+	-- it only changes what that player's own client shows and plays.
+	SetSetting = table.freeze({ kind = "Event", direction = "ClientToServer" } :: Definition),
+
 	-- Client -> server. Args: none. The server picks the target (nearest valid carrier in range).
 	RequestBump = table.freeze({ kind = "Event", direction = "ClientToServer" } :: Definition),
 

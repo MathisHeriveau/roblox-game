@@ -29,6 +29,7 @@ local function valid(): { [string]: any }
 		indexCount = 1,
 		dailyNextClaimAt = 0,
 		dailyNextDay = 1,
+		settings = { sounds = true, effects = false, guide = true },
 	}
 end
 
@@ -56,6 +57,12 @@ return function()
 			local noDaily = valid()
 			noDaily.dailyNextClaimAt = "soon"
 			expect(PlayerStateTypes.isPlayerState(noDaily)).to.equal(false)
+			local noSettings = valid()
+			noSettings.settings = nil
+			expect(PlayerStateTypes.isPlayerState(noSettings)).to.equal(false)
+			local badSettings = valid()
+			badSettings.settings = { sounds = "yes", effects = true, guide = true }
+			expect(PlayerStateTypes.isPlayerState(badSettings)).to.equal(false)
 		end)
 	end)
 end

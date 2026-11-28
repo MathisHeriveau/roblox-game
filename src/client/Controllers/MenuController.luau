@@ -3,7 +3,7 @@
 	MenuController — the round icon buttons of the style sheet (left column under the coins, 3 x 2,
 	UI/HudLayout) and their panels:
 
-	  ⚙️ Settings   local toggles (sounds, effects, guide beam)
+	  ⚙️ Settings   toggles (sounds, effects, guide beam), saved with SetSetting
 	  📊 Stats      lifetime progression from PlayerState
 	  🎁 Gifts      7-day daily reward streak, CLAIM sends the ClaimDaily intent ("!" when ready)
 	  🐾 Index      the 12 Starlings (6 rarities x shiny) as 3D models; silhouettes until found
@@ -621,6 +621,7 @@ local function buildSettings(): Entry
 		local gradient = Theme.gradient(button, Theme.Color.Green, Theme.Color.GreenDark)
 		button.Activated:Connect(function()
 			Settings.toggle(info.key)
+			ClientNet.fireServer("SetSetting", info.key, Settings.get(info.key))
 			Sfx.play(Sfx.CLICK, 0.4)
 		end)
 		button.Parent = card

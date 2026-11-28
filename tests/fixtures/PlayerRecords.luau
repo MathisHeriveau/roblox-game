@@ -49,6 +49,34 @@ function PlayerRecords.legacyV3(): any
 	}
 end
 
+-- A record written by schema v4 (before settings were saved: they reset on every rejoin).
+function PlayerRecords.legacyV4(): any
+	return {
+		schemaVersion = 4,
+		data = {
+			coins = 777,
+			vault = 0,
+			xp = 120,
+			rebirths = 0,
+			zoneTier = 1,
+			upgrades = { speed = 0, carry = 1, magnet = 0, slots = 0 },
+			starlings = { { rarity = 1, shiny = false } },
+			lastSeen = 1700000000,
+			discovered = { r1 = true },
+			dailyLastClaim = 1700000000,
+			dailyStreak = 2,
+			stats = {
+				collectiblesCollected = 9,
+				sessions = 4,
+				shardsDelivered = 5,
+				bumpsLanded = 0,
+				cometsCaught = 0,
+			},
+		},
+		updatedAt = 1700000000,
+	}
+end
+
 -- A record written by a newer server (rolling update) — must never be loaded or overwritten.
 function PlayerRecords.futureVersion(): any
 	return {
