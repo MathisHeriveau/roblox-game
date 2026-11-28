@@ -20,10 +20,15 @@
 	Decor (MapBuilder.decorPlan, pure): flowers, bushes, dry bushes and pebbles scattered on ground
 	tiles so the land between props is not bare. Cosmetic only: no collision, no queries, never
 	on the plaza, lava or jump pads, and never crystal-like (shards are the collectibles).
+
+	Meshes: build() uses Parts only (it never yields). Once MeshService has generated the Blender
+	meshes, upgradeProps() swaps every prop and the bushes/pebbles for their mesh versions in place
+	(DecorMeshes), same names and positions. Without meshes the Parts simply stay.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local DecorMeshes = require(script.Parent.DecorMeshes)
 local MapLayout = require(script.Parent.MapLayout)
 local Prng = require(ReplicatedStorage.Shared.Utils.Prng)
 local ShardVisuals = require(ReplicatedStorage.Shared.Game.ShardVisuals)
@@ -37,6 +42,8 @@ export type TerrainWriter = {
 export type BuildResult = {
 	root: Folder,
 	spawnLocation: SpawnLocation,
+	-- Built instance per layout.props index (upgradeProps replaces them in place).
+	props: { [number]: Instance },
 }
 
 local TOP_THICKNESS = 4
@@ -446,7 +453,7 @@ local function crystalSpike(base: CFrame, width: number, height: number, color: 
 	}, parent)
 end
 
-local function buildTree(prop: MapLayout.Prop, parent: Instance)
+local function buildTree(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
@@ -471,9 +478,10 @@ local function buildTree(prop: MapLayout.Prop, parent: Instance)
 		}, model)
 	end
 	model.Parent = parent
+	return model
 end
 
-local function buildCrystal(prop: MapLayout.Prop, parent: Instance)
+local function buildCrystal(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop) * CFrame.new(0, -0.6, 0)
 	local model = Instance.new("Model")
@@ -492,9 +500,10 @@ local function buildCrystal(prop: MapLayout.Prop, parent: Instance)
 		)
 	end
 	model.Parent = parent
+	return model
 end
 
-local function buildRock(prop: MapLayout.Prop, parent: Instance)
+local function buildRock(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
@@ -517,9 +526,10 @@ local function buildRock(prop: MapLayout.Prop, parent: Instance)
 		Color = Color3.fromRGB(124, 104, 108),
 	}, model)
 	model.Parent = parent
+	return model
 end
 
-local function buildPillar(prop: MapLayout.Prop, parent: Instance)
+local function buildPillar(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
@@ -540,9 +550,10 @@ local function buildPillar(prop: MapLayout.Prop, parent: Instance)
 		model
 	)
 	model.Parent = parent
+	return model
 end
 
-local function buildFloatingIsland(prop: MapLayout.Prop, parent: Instance)
+local function buildFloatingIsland(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
@@ -573,12 +584,13 @@ local function buildFloatingIsland(prop: MapLayout.Prop, parent: Instance)
 		Color = ROCK_COLOR,
 	}, model)
 	model.Parent = parent
+	return model
 end
 
 local SANDSTONE = Color3.fromRGB(222, 170, 110)
 local SANDSTONE_DARK = Color3.fromRGB(190, 138, 86)
 
-local function buildArch(prop: MapLayout.Prop, parent: Instance)
+local function buildArch(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
@@ -608,9 +620,31 @@ local function buildArch(prop: MapLayout.Prop, parent: Instance)
 		CastShadow = false,
 	}, model)
 	model.Parent = parent
+	return model
 end
 
-local function buildVolcano(prop: MapLayout.Prop, parent: Instance)
+local function addCraterEffects(crater: BasePart, s: number)
+	local fire = Instance.new("Fire")
+	fire.Size = 18 * s
+	fire.Heat = 25
+	fire.Color = Color3.fromRGB(255, 120, 30)
+	fire.SecondaryColor = Color3.fromRGB(255, 60, 120)
+	fire.Parent = crater
+	local smoke = Instance.new("Smoke")
+	smoke.Size = 20 * s
+	smoke.RiseVelocity = 12
+	smoke.Opacity = 0.18
+	smoke.Color = Color3.fromRGB(80, 60, 90)
+	smoke.Parent = crater
+	-- A small glow only: a wide one dyed the whole cone bright red in daylight.
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 110, 40)
+	light.Range = 16
+	light.Brightness = 2
+	light.Parent = crater
+end
+
+local function buildVolcano(prop: MapLayout.Prop, parent: Instance): Instance
 	local s = prop.scale
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
@@ -661,28 +695,12 @@ local function buildVolcano(prop: MapLayout.Prop, parent: Instance)
 		Color = lava,
 		CastShadow = false,
 	}, model)
-	local fire = Instance.new("Fire")
-	fire.Size = 18 * s
-	fire.Heat = 25
-	fire.Color = Color3.fromRGB(255, 120, 30)
-	fire.SecondaryColor = Color3.fromRGB(255, 60, 120)
-	fire.Parent = crater
-	local smoke = Instance.new("Smoke")
-	smoke.Size = 20 * s
-	smoke.RiseVelocity = 12
-	smoke.Opacity = 0.18
-	smoke.Color = Color3.fromRGB(80, 60, 90)
-	smoke.Parent = crater
-	-- A small glow only: a wide one dyed the whole cone bright red in daylight.
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 110, 40)
-	light.Range = 16
-	light.Brightness = 2
-	light.Parent = crater
+	addCraterEffects(crater, s)
 	model.Parent = parent
+	return model
 end
 
-local PROP_BUILDERS: { [MapLayout.PropKind]: (MapLayout.Prop, Instance) -> () } = {
+local PROP_BUILDERS: { [MapLayout.PropKind]: (MapLayout.Prop, Instance) -> Instance } = {
 	tree = buildTree,
 	crystal = buildCrystal,
 	rock = buildRock,
@@ -834,6 +852,170 @@ end
 -- Entry point
 --------------------------------------------------------------------------------------------------
 
+--------------------------------------------------------------------------------------------------
+-- Mesh upgrade (after MeshService generated the Blender meshes)
+--------------------------------------------------------------------------------------------------
+
+-- How deep each mesh kind sinks (studs at scale 1) so sloped terrain never shows a gap under it.
+local MESH_SINK: { [string]: number } = {
+	TreeA = 0.4,
+	TreeB = 0.4,
+	Bush = 0.25,
+	Pebble = 0.3,
+	Cluster = 0.5,
+	Basalt = 0.6,
+	Pillar = 0.5,
+	Arch = 1,
+	Volcano = 1,
+	Island = 0.3, -- grass top level with the Part island's (1.5 studs above the prop point)
+}
+local BASALT_COLOR = Color3.fromRGB(96, 80, 88)
+local VOLCANO_ROCK = Color3.fromRGB(100, 66, 60)
+local LAVA_GLOW = Color3.fromRGB(255, 104, 28)
+-- Bush meshes are smaller than the Part bush clumps they replace.
+local BUSH_MESH_SCALE = { bush = 1.2, dryBush = 0.8 }
+
+-- Stable variety from the prop's seeded yaw.
+local function pick(prop: MapLayout.Prop, count: number): number
+	return math.floor(prop.yaw * 1000) % count + 1
+end
+
+local function meshKind(prop: MapLayout.Prop): (string?, { [string]: DecorMeshes.Style })
+	local glow = { collide = true, shadow = false }
+	if prop.kind == "tree" then
+		local kind = if pick(prop, 2) == 1 then "TreeA" else "TreeB"
+		return kind,
+			{
+				[`{kind}Trunk`] = { color = TRUNK_COLOR, material = Enum.Material.Wood },
+				[`{kind}Canopy`] = {
+					color = LEAF_COLORS[pick(prop, #LEAF_COLORS)],
+					material = Enum.Material.SmoothPlastic,
+				},
+			}
+	elseif prop.kind == "crystal" then
+		return "Cluster",
+			{
+				ClusterRock = { color = SANDSTONE, material = Enum.Material.Sandstone },
+				ClusterCrystals = {
+					color = CRYSTAL_COLORS[pick(prop, #CRYSTAL_COLORS)],
+					material = Enum.Material.Neon,
+					shadow = glow.shadow,
+				},
+			}
+	elseif prop.kind == "rock" then
+		return "Basalt", { Basalt = { color = BASALT_COLOR, material = Enum.Material.Slate } }
+	elseif prop.kind == "pillar" then
+		return "Pillar",
+			{
+				PillarRock = { color = ROCK_COLOR, material = Enum.Material.Rock },
+				PillarCrystal = { color = CRYSTAL_COLORS[2], material = Enum.Material.Neon, shadow = glow.shadow },
+			}
+	elseif prop.kind == "arch" then
+		return "Arch",
+			{
+				ArchRock = { color = SANDSTONE, material = Enum.Material.Sandstone },
+				ArchCrystal = { color = CRYSTAL_COLORS[3], material = Enum.Material.Neon, shadow = glow.shadow },
+			}
+	elseif prop.kind == "volcano" then
+		return "Volcano",
+			{
+				VolcanoCone = { color = VOLCANO_ROCK, material = Enum.Material.SmoothPlastic },
+				VolcanoLava = { color = LAVA_GLOW, material = Enum.Material.Neon, collide = false, shadow = false },
+			}
+	elseif prop.kind == "floatingIsland" then
+		return "Island",
+			{
+				IslandGrass = { color = ISLAND_GRASS, material = Enum.Material.SmoothPlastic },
+				IslandRock = { color = ROCK_COLOR, material = Enum.Material.Rock },
+			}
+	end
+	return nil, {}
+end
+
+-- The mesh volcano's crater: an invisible anchor for the fire, smoke and glow, in its lava pool.
+local function addMeshCrater(model: Model, s: number)
+	local cone = model:FindFirstChild("VolcanoCone")
+	if cone == nil or not cone:IsA("BasePart") then
+		return
+	end
+	local crater = part({
+		Name = "Crater",
+		Size = Vector3.one,
+		CFrame = CFrame.new(cone.CFrame.Position + Vector3.new(0, cone.Size.Y / 2 - 1.6 * s, 0)),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	}, model)
+	addCraterEffects(crater, s)
+end
+
+-- One bush or pebble as a mesh, straight into the Decor folder like the Part decor. False for
+-- flowers (they stay Parts) or a missing piece.
+local function buildDecorMesh(item: Decor, parent: Instance, template: Model): boolean
+	if item.kind == "flower" then
+		return false
+	end
+	local kind = if item.kind == "pebble" then "Pebble" else "Bush"
+	local scale = item.scale * (BUSH_MESH_SCALE[item.kind] or 1)
+	local base = CFrame.new(item.x, item.y - MESH_SINK[kind] * scale, item.z) * CFrame.Angles(0, item.yaw, 0)
+	local model = DecorMeshes.build(template, kind, base, scale, {
+		[kind] = { color = item.color, material = Enum.Material.SmoothPlastic, collide = false, shadow = false },
+	})
+	local piece = model and model.PrimaryPart
+	if model == nil or piece == nil then
+		return false
+	end
+	piece.Name = kind
+	piece.Parent = parent
+	model:Destroy()
+	return true
+end
+
+-- Swaps every prop for its mesh version in place (same name, folder and spot) and rebuilds the
+-- decor from the same seeded plan with mesh bushes and pebbles. Returns the props swapped; 0 and
+-- nothing touched without a template. `template` overrides ReplicatedStorage.Models.Decor (tests).
+function MapBuilder.upgradeProps(result: BuildResult, layout: MapLayout.Layout, template: Model?): number
+	local meshes = template or DecorMeshes.template()
+	if meshes == nil then
+		return 0
+	end
+	local swapped = 0
+	for index, prop in layout.props do
+		local old = result.props[index]
+		local kind, styles = meshKind(prop)
+		if old and kind then
+			local s = prop.scale
+			local base = baseCFrame(prop) * CFrame.new(0, -MESH_SINK[kind] * s, 0)
+			local model = DecorMeshes.build(meshes, kind, base, s, styles, old.Name)
+			if model then
+				if kind == "Volcano" then
+					addMeshCrater(model, s)
+				end
+				model:SetAttribute("Mesh", kind)
+				model.Parent = old.Parent
+				old:Destroy()
+				result.props[index] = model
+				swapped += 1
+			end
+		end
+	end
+
+	local oldDecor = result.root:FindFirstChild("Decor")
+	if oldDecor then
+		local decor = Instance.new("Folder")
+		decor.Name = "Decor"
+		for _, item in MapBuilder.decorPlan(layout) do
+			if not buildDecorMesh(item, decor, meshes) then
+				buildDecor(item, decor)
+			end
+		end
+		oldDecor:Destroy()
+		decor.Parent = result.root
+	end
+	return swapped
+end
+
 function MapBuilder.build(layout: MapLayout.Layout, parent: Instance, writer: TerrainWriter): BuildResult
 	buildTerrain(layout, writer)
 
@@ -842,10 +1024,11 @@ function MapBuilder.build(layout: MapLayout.Layout, parent: Instance, writer: Te
 	root:SetAttribute("Seed", layout.seed)
 
 	local props = folder("Props", root)
-	for _, prop in layout.props do
+	local built: { [number]: Instance } = {}
+	for index, prop in layout.props do
 		local builder = PROP_BUILDERS[prop.kind]
 		if builder then
-			builder(prop, props)
+			built[index] = builder(prop, props)
 		end
 	end
 
@@ -878,7 +1061,7 @@ function MapBuilder.build(layout: MapLayout.Layout, parent: Instance, writer: Te
 	-- Parent last: one replication burst for the whole map.
 	root.Parent = parent
 
-	return { root = root, spawnLocation = spawnLocation }
+	return { root = root, spawnLocation = spawnLocation, props = built }
 end
 
 return table.freeze(MapBuilder)

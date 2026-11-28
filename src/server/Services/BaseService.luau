@@ -35,6 +35,7 @@ local Server = ServerScriptService.Server
 local BaseBuilder = require(Server.Systems.Base.BaseBuilder)
 local BaseLayout = require(Server.Systems.Base.BaseLayout)
 local CollectPadRules = require(Server.Systems.Base.CollectPadRules)
+local MeshService = require(Server.Services.MeshService)
 local Notifier = require(Server.Systems.Notifier)
 local PlayerDataSchema = require(Server.Systems.Persistence.PlayerDataSchema)
 local PlayerDataService = require(Server.Services.PlayerDataService)
@@ -313,6 +314,16 @@ function BaseService.start(_self: any)
 	end
 	PlayerDataService.loaded:connect(onLoaded)
 	PlayerDataService.changed:connect(syncVisuals)
+	-- Pedestal Starlings drawn before the 3D meshes existed are redrawn with them.
+	MeshService.whenReady(function()
+		for player in owners do
+			local data = PlayerDataService.peek(player)
+			if data then
+				signatures[player] = nil
+				syncVisuals(player, data)
+			end
+		end
+	end)
 
 	task.spawn(function()
 		while true do

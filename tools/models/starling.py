@@ -16,6 +16,10 @@ import sys
 
 import bmesh
 import bpy
+
+sys.dont_write_bytecode = True  # no __pycache__ in the repo
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import luau_mesh  # noqa: E402
 from mathutils import Matrix, Vector
 
 # ---------------------------------------------------------------- shape parameters (studs)
@@ -348,6 +352,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="assets/models")
     parser.add_argument("--render", default="")
+    parser.add_argument("--luau", default="", help="write the MeshService data module here")
     args = parser.parse_args(argv)
 
     clear_scene()
@@ -383,6 +388,8 @@ def main():
         total += tris
         print(f"  {name}: {tris} triangles")
     print("  total:", total)
+    if args.luau:
+        luau_mesh.export(list(pieces.values()), args.luau, "Starling", "tools/models/starling.py")
     if args.render:
         os.makedirs(os.path.dirname(args.render), exist_ok=True)
         render_preview(os.path.abspath(args.render), pieces)

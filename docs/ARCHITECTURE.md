@@ -41,8 +41,10 @@ synchronously in list order (must not yield; **one error aborts the whole boot**
 ```
 Server (src/server/init.server.luau)
   WorldService        sky, lighting, bloom, Workspace.Gravity (jump pads are tuned for it)
+  MeshService         (start) Blender mesh data -> MeshParts in ReplicatedStorage.Models (ADR-012)
   PlayerDataService   store (InMemory in Studio | DataStore), session-locked SessionStore
-  MapService          MapLayout.generate(seed) -> MapBuilder.build -> Workspace.Map (in init)
+  MapService          MapLayout.generate(seed) -> MapBuilder.build -> Workspace.Map (in init);
+                      props swapped to meshes once MeshService is ready
   BaseService         8 plots around the plaza (Workspace.Bases), income, vault, collect pad, locks
   ShardService        Workspace.Shards; pickup / carry / drop / deliver loop (10 Hz)
   SkyEventService     initial shards, meteor showers, comets (Workspace attributes for countdowns)
@@ -98,6 +100,8 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `Systems/Notifier` | Toasts to one or all players (`Notify`). |
 | `Systems/Map/MapLayout` | Pure, seeded island: tiles (hub, 3 mainland zones, sky islands), lava pools, props, landmarks, jump pads with precomputed `velocity` + `flightTime`, shard landing candidates. |
 | `Systems/Map/MapBuilder` | Layout → smooth Terrain (through an injected `TerrainWriter`) + Parts (props, landmarks, pads, bounds, plaza spawn). `terrainPlan` (pure) mixes surface materials per 4×4-stud cell with noise over an earth/sandstone band; lava material only on lava tiles. `decorPlan` (pure) scatters non-colliding flowers, bushes and pebbles. Compensates the engine's terrain surface offset (below). Animated grass (`Terrain.Decoration`, not scriptable) is set in the project files. |
+| `Systems/Map/DecorMeshes` | Rebuilds a prop (tree, crystal cluster, basalt, pillar, arch, volcano, floating island, bush, pebble) from the `Models.Decor` mesh pieces, anchored on the reference piece's bottom centre. `MapBuilder.upgradeProps` uses it to swap the Part props in place. |
+| `Systems/Meshes/MeshCodec`, `Meshes/Data/*` | Pure decoder for the generated mesh data (`tools/models/luau_mesh.py`): positions, normals, box-projected UVs, faces. The data modules are generated: never edit them by hand. |
 | `Systems/Base/BaseLayout` | Pure plot geometry: ring around the hub, entrance facing the centre, 12 pedestals, collect pad, spawn clear of the pad. |
 | `Systems/Base/BaseBuilder` | Plot Instances (floor, fence, pedestals with Steal prompts, collect pad, sign, lock console, shield dome, SpawnLocation). |
 | `Systems/Base/CollectPadRules` | Pure: the vault is banked once per visit to the pad. |

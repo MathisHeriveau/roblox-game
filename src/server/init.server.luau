@@ -13,6 +13,7 @@ local Services = script.Services
 Lifecycle.boot({
 	require(Services.WorldService),
 	require(Services.PlayerDataService),
+	require(Services.MeshService),
 	require(Services.MapService),
 	require(Services.MovementService),
 	require(Services.BaseService),

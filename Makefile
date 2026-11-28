@@ -24,7 +24,7 @@ STUDIO_PLUGINS_DIR := $(HOME)/Documents/Roblox/Plugins
 .DEFAULT_GOAL := help
 .PHONY: help install tools packages studio-plugin dev dev-test build build-test studio studio-test \
         format format-check lint typecheck validate test check sourcemap preview preview-models \
-        studio-sync studio-sync-serve ui-art clean
+        studio-sync studio-sync-serve ui-art models clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -95,6 +95,16 @@ preview-models: ## Ray-trace the real Starling and shard models to build/preview
 
 ui-art: ## Cut the style sheet's UI art (local AI) into assets/ui atlases + UI/ArtSprites.luau (setup: tools/art/setup.sh)
 	"$$HOME/.cache/comet-raiders-art/venv/bin/python" tools/art/extract-ui-art.py
+
+BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
+MESH_DATA := src/server/Systems/Meshes/Data
+
+models: ## Rebuild the 3D models with Blender: mesh data for MeshService + renders in build/models
+	@mkdir -p build/models
+	"$(BLENDER)" -b -P tools/models/starling.py -- --out build/models --render build/models/starlings.png --luau $(MESH_DATA)/Starling.luau
+	"$(BLENDER)" -b -P tools/models/shards.py -- --out build/models --render build/models/shards.png --luau $(MESH_DATA)/Shards.luau
+	"$(BLENDER)" -b -P tools/models/decor.py -- --out build/models --render build/models --luau $(MESH_DATA)/Decor.luau
+	$(STYLUA) $(MESH_DATA)
 
 studio-sync: ## Bundle src/ + tests/ for Studio MCP sessions (execute_luau build/studio-sync/sync.luau)
 	python3 tools/studio-sync.py

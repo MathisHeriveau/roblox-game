@@ -32,6 +32,10 @@ import sys
 
 import bmesh
 import bpy
+
+sys.dont_write_bytecode = True  # no __pycache__ in the repo
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import luau_mesh  # noqa: E402
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
@@ -620,6 +624,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="assets/models")
     parser.add_argument("--render", default="")
+    parser.add_argument("--luau", default="", help="write the MeshService data module here")
     args = parser.parse_args(argv)
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -650,6 +655,8 @@ def main():
             dims = obj.dimensions
             print(f"  {obj.name}: {tris} triangles, {dims.x:.1f} x {dims.y:.1f} x {dims.z:.1f} studs")
     print("exported decor.fbx, total", total)
+    if args.luau:
+        luau_mesh.export([obj for pieces in groups.values() for obj in pieces], args.luau, "Decor", "tools/models/decor.py")
 
     if args.render:
         os.makedirs(args.render, exist_ok=True)

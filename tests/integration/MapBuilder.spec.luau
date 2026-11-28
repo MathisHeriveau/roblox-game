@@ -225,4 +225,108 @@ return function()
 			container:Destroy()
 		end)
 	end)
+	describe("MapBuilder.upgradeProps", function()
+		local DecorMeshes = require(MapSystems.DecorMeshes)
+		local layout = MapLayout.generate(GameConfig.Map)
+		local writer = {
+			fillBlock = function() end,
+			setMaterialColor = function() end,
+		}
+
+		-- Stand-in for the generated Decor model: a Part per piece, reference pieces 2x4x2.
+		local function fakeTemplate(): Model
+			local template = Instance.new("Model")
+			template.Name = "Decor"
+			for _, pieces in DecorMeshes.KINDS do
+				for index, name in pieces do
+					local piece = Instance.new("Part")
+					piece.Name = name
+					piece.Size = if index == 1 then Vector3.new(2, 4, 2) else Vector3.new(3, 3, 3)
+					piece.CFrame = CFrame.new(0, if index == 1 then 2 else 6, 0)
+					piece.Parent = template
+				end
+			end
+			return template
+		end
+
+		it("leaves the Part props alone without meshes", function()
+			local container = Instance.new("Folder")
+			local result = MapBuilder.build(layout, container, writer :: any)
+			local before = result.props[1]
+			if DecorMeshes.template() == nil then
+				expect(MapBuilder.upgradeProps(result, layout)).to.equal(0)
+				expect(result.props[1]).to.equal(before)
+			end
+			container:Destroy()
+		end)
+
+		it("swaps every prop for its mesh version in place", function()
+			local container = Instance.new("Folder")
+			local result = MapBuilder.build(layout, container, writer :: any)
+			local propsFolder = result.root:FindFirstChild("Props") :: Folder
+			local count = #propsFolder:GetChildren()
+			local names: { [number]: string } = {}
+			for index, instance in result.props do
+				names[index] = instance.Name
+			end
+
+			local swapped = MapBuilder.upgradeProps(result, layout, fakeTemplate())
+			expect(swapped).to.equal(count)
+			expect(#propsFolder:GetChildren()).to.equal(count)
+			for index, prop in layout.props do
+				local instance = result.props[index]
+				expect(instance.Parent).to.equal(propsFolder)
+				expect(instance.Name).to.equal(names[index])
+				expect(instance:GetAttribute("Mesh")).to.be.ok()
+				local model = instance :: Model
+				local reference = model.PrimaryPart :: BasePart
+				-- Base point: the prop's spot, sunk a little into the ground.
+				expect(reference.CFrame.Position.X).to.be.near(prop.x, 1e-3)
+				expect(reference.CFrame.Position.Z).to.be.near(prop.z, 1e-3)
+				local bottom = reference.CFrame.Position.Y - reference.Size.Y / 2
+				expect(bottom <= prop.y + 1e-3 and bottom >= prop.y - 1.5 * prop.scale).to.equal(true)
+				if prop.kind == "volcano" then
+					local crater = model:FindFirstChild("Crater") :: BasePart
+					expect(crater).to.be.ok()
+					expect(crater.Transparency).to.equal(1)
+					expect(crater:FindFirstChildOfClass("Fire")).to.be.ok()
+					expect((model:FindFirstChild("VolcanoLava") :: BasePart).CanCollide).to.equal(false)
+				end
+			end
+			container:Destroy()
+		end)
+
+		it("rebuilds the decor with mesh bushes and pebbles that nothing can hit", function()
+			local container = Instance.new("Folder")
+			local result = MapBuilder.build(layout, container, writer :: any)
+			MapBuilder.upgradeProps(result, layout, fakeTemplate())
+			local decor = result.root:FindFirstChild("Decor") :: Folder
+			expect(decor).to.be.ok()
+			local plan = MapBuilder.decorPlan(layout)
+			local expected = 0
+			for _, item in plan do
+				expected += if item.kind == "flower" then 2 else 1
+			end
+			local children = decor:GetChildren()
+			expect(#children).to.equal(expected)
+			for _, child in children do
+				local part = child :: BasePart
+				expect(part.CanCollide).to.equal(false)
+				expect(part.CanQuery).to.equal(false)
+				expect(part.Anchored).to.equal(true)
+				expect(part.Name == "Bush" or part.Name == "Pebble" or part.Name == "Stem" or part.Name == "Bloom").to.equal(
+					true
+				)
+			end
+			-- Only one Decor folder remains.
+			local folders = 0
+			for _, child in result.root:GetChildren() do
+				if child.Name == "Decor" then
+					folders += 1
+				end
+			end
+			expect(folders).to.equal(1)
+			container:Destroy()
+		end)
+	end)
 end

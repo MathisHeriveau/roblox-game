@@ -126,5 +126,28 @@ meshes; rembg (isnet-anime) and Real-ESRGAN ncnn (x4 anime) for cutting the styl
 (`assets/ui/*.png`, `assets/models/*.fbx`) are committed; the tools are not dependencies of the
 game or of `make check`.
 **Consequences.** Re-running a script regenerates its assets deterministically. Roblox only shows
-uploaded images and meshes, so the owner imports them in Studio (Asset Manager / Import 3D); the
-code keeps its Part/text fallbacks until the ids or imported models are wired in.
+uploaded images, so the owner imports them in Studio (Asset Manager); the UI keeps its text
+fallbacks until the ids are filled in. Meshes no longer need an import: see ADR-012.
+
+## ADR-012 — Meshes generated at run time from code (EditableMesh + DataModel content)
+
+**Context.** Imported meshes must be uploaded by the owner (signed-in Studio, Import 3D, Save to
+File) after every model change; until then the game shows Parts. The project rule is that all
+source lives in the repo and the world is generated from code.
+**Decision.** The Blender scripts also export their meshes as Luau data modules
+(`tools/models/luau_mesh.py` -> `src/server/Systems/Meshes/Data/*.luau`: int16 positions, int8
+normals for smooth pieces, uint16 triangles, base64). At boot `MeshService` decodes them
+(`MeshCodec`, pure), fills an `EditableMesh` per piece, bakes it with
+`AssetService:CreateDataModelContentAsync` (session-scoped content that replicates to clients and
+has no client memory budget) and creates the MeshPart with `CreateMeshPartAsync`, under
+`ReplicatedStorage.Models.{Starling,Shards,Decor}`. The map is built with Parts in
+`MapService.init` (which cannot yield) and swapped to meshes once they exist
+(`MapBuilder.upgradeProps`); the Starling and shard builders pick the meshes up on their next
+build. A hand-imported model of the same name wins.
+**Consequences.** No upload or import: a model change is a script run and a commit, and the next
+Play shows it. About 270 KB of generated Luau, a second of server work at boot, ~270 meshes'
+worth of session content (well under the 200 MB server budget). Published games need the free
+"Allow Mesh / Image APIs" experience setting; without it, or on an engine without these APIs, every
+builder keeps its Part fallback, so the game still works. Collision shapes come from
+`CreateMeshPartAsync` options (convex decomposition for the arch and volcano, hulls for props,
+boxes for non-colliding pieces).
