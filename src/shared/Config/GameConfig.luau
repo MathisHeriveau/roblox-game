@@ -103,6 +103,15 @@ local GameConfig = {
 		StarterDelaySeconds = 6,
 		StarterMinDistance = 24,
 		StarterSpacing = 12,
+		-- ⚡ LUCKY STORM (Game/Luck): every LuckIntervalSeconds, LuckDurationSeconds of x
+		-- LuckMultiplier odds (rarer shards, shinies) and showers LuckShowerSpeedup times as often,
+		-- announced LuckWarnSeconds ahead. The first one comes soon after a server starts.
+		LuckFirstSeconds = 150,
+		LuckIntervalSeconds = 540,
+		LuckDurationSeconds = 150,
+		LuckWarnSeconds = 60,
+		LuckMultiplier = 2,
+		LuckShowerSpeedup = 2,
 	}),
 
 	Carry = table.freeze({

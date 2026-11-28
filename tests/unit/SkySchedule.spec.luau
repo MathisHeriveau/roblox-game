@@ -58,6 +58,34 @@ return function()
 			expect(#impacts).to.equal(0)
 		end)
 
+		it("rolls rarer shards and more shinies during a lucky storm", function()
+			local function tally(luck: number?): (number, number)
+				local rare, shiny = 0, 0
+				for seed = 1, 20 do
+					for _, impact in SkySchedule.meteorImpacts(Prng.new(seed), layout, 40, always, luck) do
+						local commonest = 1
+						for index, weight in Zones.get(math.max(1, impact.tile.tier)).weights do
+							if weight > 0 then
+								commonest = index
+								break
+							end
+						end
+						if impact.rarity > commonest then
+							rare += 1
+						end
+						if impact.shiny then
+							shiny += 1
+						end
+					end
+				end
+				return rare, shiny
+			end
+			local rareNormal, shinyNormal = tally(nil)
+			local rareLucky, shinyLucky = tally(2)
+			expect(rareLucky > rareNormal * 1.2).to.equal(true)
+			expect(shinyLucky > shinyNormal).to.equal(true)
+		end)
+
 		it("is deterministic for a seed", function()
 			local a = SkySchedule.meteorImpacts(Prng.new(21), layout, 12, always)
 			local b = SkySchedule.meteorImpacts(Prng.new(21), layout, 12, always)

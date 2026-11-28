@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Luck = require(ReplicatedStorage.Shared.Game.Luck)
 local MapLayout = require(ServerScriptService.Server.Systems.Map.MapLayout)
 local Prng = require(ReplicatedStorage.Shared.Utils.Prng)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
@@ -35,8 +36,9 @@ function SkySchedule.meteorCount(playerCount: number, config: EventsConfig): num
 	return math.min(config.MeteorMax, config.MeteorBase + config.MeteorPerPlayer * math.max(0, playerCount))
 end
 
-function SkySchedule.rollShiny(rng: Prng.Prng): boolean
-	return rng:nextNumber() < Rarities.SHINY_CHANCE
+-- `luck` (default 1): the ⚡ LUCKY STORM multiplier (Luck).
+function SkySchedule.rollShiny(rng: Prng.Prng, luck: number?): boolean
+	return rng:nextNumber() < (if luck then Luck.shinyChance(luck) else Rarities.SHINY_CHANCE)
 end
 
 local function zoneShares(): { number }
@@ -74,11 +76,13 @@ local function pickFreeTile(
 end
 
 -- Meteor shower: `count` impacts spread over zones by impactShare, each on a distinct free tile.
+-- `luck` (default 1) improves rarities and the shiny chance (Luck).
 function SkySchedule.meteorImpacts(
 	rng: Prng.Prng,
 	layout: MapLayout.Layout,
 	count: number,
-	isFree: (MapLayout.Tile) -> boolean
+	isFree: (MapLayout.Tile) -> boolean,
+	luck: number?
 ): { Impact }
 	local impacts: { Impact } = {}
 	local taken: { [MapLayout.Tile]: boolean } = {}
@@ -93,8 +97,8 @@ function SkySchedule.meteorImpacts(
 			taken[tile] = true
 			table.insert(impacts, {
 				tile = tile,
-				rarity = RarityRoll.pick(rng, Zones.get(tier).weights),
-				shiny = SkySchedule.rollShiny(rng),
+				rarity = RarityRoll.pick(rng, Luck.weights(Zones.get(tier).weights, luck or 1)),
+				shiny = SkySchedule.rollShiny(rng, luck),
 				isComet = false,
 			})
 		end
@@ -107,7 +111,8 @@ function SkySchedule.cometImpacts(
 	rng: Prng.Prng,
 	layout: MapLayout.Layout,
 	config: EventsConfig,
-	isFree: (MapLayout.Tile) -> boolean
+	isFree: (MapLayout.Tile) -> boolean,
+	luck: number?
 ): { Impact }
 	local candidates: { MapLayout.Tile } = {}
 	for tier = 2, Zones.COUNT do
@@ -123,8 +128,8 @@ function SkySchedule.cometImpacts(
 	local impacts: { Impact } = {
 		{
 			tile = center,
-			rarity = RarityRoll.pick(rng, Zones.COMET_WEIGHTS),
-			shiny = SkySchedule.rollShiny(rng),
+			rarity = RarityRoll.pick(rng, Luck.weights(Zones.COMET_WEIGHTS, luck or 1)),
+			shiny = SkySchedule.rollShiny(rng, luck),
 			isComet = true,
 		},
 	}
@@ -150,8 +155,8 @@ function SkySchedule.cometImpacts(
 		taken[tile] = true
 		table.insert(impacts, {
 			tile = tile,
-			rarity = RarityRoll.pick(rng, Zones.get(math.max(1, tile.tier)).weights),
-			shiny = SkySchedule.rollShiny(rng),
+			rarity = RarityRoll.pick(rng, Luck.weights(Zones.get(math.max(1, tile.tier)).weights, luck or 1)),
+			shiny = SkySchedule.rollShiny(rng, luck),
 			isComet = false,
 		})
 	end

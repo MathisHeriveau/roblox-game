@@ -47,7 +47,7 @@ Server (src/server/init.server.luau)
                       props swapped to meshes once MeshService is ready
   BaseService         8 plots around the plaza (Workspace.Bases), income, vault, collect pad, locks
   ShardService        Workspace.Shards; pickup / carry / drop / deliver loop (10 Hz)
-  SkyEventService     initial shards, meteor showers, comets (Workspace attributes for countdowns)
+  SkyEventService     initial shards, meteor showers, comets, ⚡ lucky storms (Workspace attributes for countdowns)
   ShopService         RequestPurchase: upgrades, zone unlocks, rebirth
   DailyService        ClaimDaily: 7-day daily gift streak (amounts scale with income)
   SettingsService     SetSetting: saves the ⚙️ preferences with the player's data
@@ -88,6 +88,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `Config/Zones` | Hub + 4 zones (Meadow, Crystal Desert, Lava Fields, Floating Sky Islands): rings, warp, unlock costs, rarity weights. `tierAt(x, z)` is shared by client and server. |
 | `Config/Rarities`, `Config/Upgrades` | Six rarities (income, xp, colours; ids persisted). Speed, Backpack, Magnet, Pedestals upgrades (ids persisted). |
 | `Game/Economy` | Every number of the progression: income, upgrade costs/effects, deliveries (hatch or sell), zone unlocks, rebirth, XP levels, offline earnings. Mutating functions validate first and error inside `PlayerDataService.update`. |
+| `Game/Luck` | The ⚡ LUCKY STORM: rarer odds (every rarity above a zone's commonest x `LuckMultiplier`), shiny chance, schedule (first window, then every interval) and the HUD phase (`soon` / `active`). |
 | `Game/HatchHype` | How big a hatch is: reveal tier, title, duration, shake, confetti, pitch; the best hatch of a delivery; whether the whole server hears about it (Legendary+ or shiny Rare+). |
 | `Game/Format`, `Game/RarityRoll`, `Game/ShardVisuals` | Safe number/time formatting; weighted rolls on an injected Prng; tags and visual constants shared by builders and client animation. |
 | `Net/Remotes`, `Net/ClientNet` | Declaration of every channel (below); client API (`onEvent`, `fireServer`, `invoke` never throws). |
@@ -170,7 +171,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `RequestBump` | Event | Client → server | `Guard.tuple()` (server picks the target) | 3 burst, 1/s |
 | `SetSetting` | Event | Client → server | `key ∈ PlayerSettings.KEYS`, `value` boolean, exact arity (only affects the sender's own client) | 6 burst, 1/s |
 | `Notify` | Event | Server → client | client checks types and length | n/a |
-| `WorldEvent` | Event | Server → client(s) | cosmetic only (`meteors`, `cometWarning`, `cometImpact`, `raid`, `bump`, `hatch`: to all only when `HatchHype.announces`) | n/a |
+| `WorldEvent` | Event | Server → client(s) | cosmetic only (`meteors`, `cometWarning`, `cometImpact`, `raid`, `bump`, `luck` (storm start), `hatch`: to all only when `HatchHype.announces`) | n/a |
 | `Knockback` | Event | Server → one client | client applies a bounded impulse | n/a |
 
 Proximity prompts (Steal, Lock) are engine-validated triggers; their handlers re-check ownership,
@@ -180,7 +181,7 @@ locks and distance on the server.
 
 | Where | Attributes / tags | Read by |
 |---|---|---|
-| `Workspace` | `NextMeteorAt`, `NextCometAt`, `CometZone` (server time) | countdowns |
+| `Workspace` | `NextMeteorAt`, `NextCometAt`, `CometZone`, `LuckStartsAt`, `LuckEndsAt` (server time) | countdowns, ⚡ storm banner |
 | `Workspace.Bases.Plot<n>` | `PlotIndex`, `OwnerUserId`, `LockedUntil` | BaseController (own plot, lock pill) |
 | Shards (tag `Shard`, crystals `ShardCrystal`) | `ShardId`, `Rarity`, `Shiny`, `Tier`, `IsComet`, `HolderUserId` | AmbientController (spin, 🔒 badges) |
 | Starlings (tag `Starling`, built by `Shared/Game/StarlingBuilder`) | — | AmbientController (bobbing); the Index and the hatch reveal build untagged copies in ViewportFrames (`UI/Components/StarlingViewport`, rebuilt once the mesh template replicates) |

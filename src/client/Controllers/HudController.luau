@@ -8,7 +8,7 @@
 
 	Owns the top-centre column, a vertical stack where other controllers mount their banners
 	(`HudController.mountTop(item, HudController.TopSlot.X)`, from their init()): sky event
-	countdowns, then the zone banner, then the comet banner. Hidden items take no space, so banners
+	countdowns, then the ⚡ lucky storm banner, then the zone banner, then the comet banner. Hidden items take no space, so banners
 	never overlap each other.
 
 	Display only: everything shown comes from the server's PlayerState.
@@ -51,8 +51,9 @@ local HudController = {
 	-- Order of the banners in the top-centre column.
 	TopSlot = table.freeze({
 		Countdowns = 1,
-		Zone = 2,
-		Comet = 3,
+		Luck = 2,
+		Zone = 3,
+		Comet = 4,
 	}),
 }
 
