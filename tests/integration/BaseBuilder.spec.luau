@@ -188,6 +188,16 @@ return function()
 	end)
 
 	describe("ShardBuilder", function()
+		it("floats every gem above the animated grass (playtest: Meadow shards hid in it)", function()
+			for _, isComet in { false, true } do
+				local parts = ShardBuilder.build(1, false, isComet, Vector3.new(0, 10, 0))
+				-- Grass blades are 2-3 studs: the crystal's body must start above ~1.2 studs.
+				local bottom = parts.crystal.CFrame.Position.Y - parts.crystal.Size.Y / 2
+				expect(bottom - 10 > 1.2).to.equal(true)
+				parts.model:Destroy()
+			end
+		end)
+
 		-- A stand-in for the imported Blender meshes (assets/models/shards.fbx), away from the origin.
 		local function fakeShardTemplate(): Model
 			local template = Instance.new("Model")
@@ -213,7 +223,7 @@ return function()
 				expect(parts.crystal:HasTag(ShardVisuals.CRYSTAL_TAG)).to.equal(true)
 				expect(parts.crystal.Material).to.equal(Enum.Material.Glass)
 				expect(parts.crystal.Color).to.equal(rarity.color)
-				expect(parts.crystal.CFrame.Position.Y).to.be.near(1.7, 1e-3)
+				expect(parts.crystal.CFrame.Position.Y).to.be.near(ShardBuilder.HOVER, 1e-3)
 				expect(parts.crystal.Size.Y).to.be.near(3.6 * 0.8, 1e-3)
 				local core = parts.model:FindFirstChild("Core") :: BasePart
 				expect(core.Material).to.equal(Enum.Material.Neon)

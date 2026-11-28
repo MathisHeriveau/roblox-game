@@ -52,8 +52,12 @@ local function scaleOf(isComet: boolean): number
 	return if isComet then 1.7 else 1
 end
 
+-- Height of the crystal's centre over its landing point. The animated grass (Terrain.Decoration)
+-- grows 2-3 studs tall: at 1.7 the lower half of every Meadow shard hid in it (playtest).
+ShardBuilder.HOVER = 2.9
+
 function ShardBuilder.crystalCFrame(position: Vector3, isComet: boolean): CFrame
-	return CFrame.new(position + Vector3.new(0, 1.7 * scaleOf(isComet), 0)) * ShardBuilder.TILT
+	return CFrame.new(position + Vector3.new(0, ShardBuilder.HOVER * scaleOf(isComet), 0)) * ShardBuilder.TILT
 end
 
 function ShardBuilder.beaconCFrame(position: Vector3): CFrame
