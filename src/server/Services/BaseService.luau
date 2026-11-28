@@ -36,6 +36,7 @@ local BaseBuilder = require(Server.Systems.Base.BaseBuilder)
 local BaseLayout = require(Server.Systems.Base.BaseLayout)
 local CollectPadRules = require(Server.Systems.Base.CollectPadRules)
 local MeshService = require(Server.Services.MeshService)
+local MovementService = require(Server.Services.MovementService)
 local Notifier = require(Server.Systems.Notifier)
 local PlayerDataSchema = require(Server.Systems.Persistence.PlayerDataSchema)
 local PlayerDataService = require(Server.Services.PlayerDataService)
@@ -284,6 +285,8 @@ function BaseService.init(_self: any)
 					(root.Position - console.Position).Magnitude,
 					refs.lockPrompt.MaxActivationDistance
 				)
+				-- ...and only from a spot the owner really walked to (no teleport to the console).
+				or not MovementService.verify(player)
 			then
 				return
 			end

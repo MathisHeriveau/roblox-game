@@ -14,6 +14,11 @@
 	  MovementService.verify(player) -> boolean     steps the envelope now; true when trusted
 	  MovementService.grant(player, studs, seconds)  extra distance for a server-caused push
 	  MovementService.reset(player)                  forget the envelope (server teleports)
+	  MovementService.onCharacter(player, character) starts the envelope at the server's spawn
+
+	Every new character's envelope starts where the SERVER spawned it, before its client can move
+	it: seeding from the first reported position would trust a teleport made right after a reset
+	(one free teleport per respawn).
 ]]
 
 local Players = game:GetService("Players")
@@ -54,7 +59,7 @@ function MovementService.verify(player: Player): boolean
 		return false
 	end
 	local now = os.clock()
-	local position = root.Position
+	local position = root.CFrame.Position
 	local track = tracks[player]
 	if track == nil then
 		tracks[player] = MovementRules.new(position.X, position.Z, now)
@@ -86,6 +91,21 @@ function MovementService.reset(player: Player)
 	tracks[player] = nil
 end
 
+function MovementService.onCharacter(player: Player, character: Model)
+	tracks[player] = nil
+	-- Where the server spawns it: the player's spawn point (BaseService sets it), else where the
+	-- character stands now (CharacterAdded can fire before the engine moves it to its spawn).
+	local spawn = player.RespawnLocation
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local position = if spawn
+		then spawn.CFrame.Position
+		elseif root and root:IsA("BasePart") then root.CFrame.Position
+		else nil
+	if position then
+		tracks[player] = MovementRules.new(position.X, position.Z, os.clock())
+	end
+end
+
 function MovementService.init(_self: any)
 	for _, jump in MapService.getLayout().jumpPads do
 		table.insert(pads, MovementRules.padFromLayout(jump))
@@ -94,9 +114,9 @@ end
 
 function MovementService.start(_self: any)
 	local function watch(player: Player)
-		-- Every new character starts a new envelope at its spawn.
-		player.CharacterAdded:Connect(function()
-			tracks[player] = nil
+		-- Every new character starts a new envelope at its (server-side) spawn.
+		player.CharacterAdded:Connect(function(character)
+			MovementService.onCharacter(player, character)
 		end)
 	end
 	Players.PlayerAdded:Connect(watch)
