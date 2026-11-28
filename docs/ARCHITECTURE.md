@@ -45,9 +45,12 @@ Server (src/server/init.server.luau)
   PlayerDataService   store (InMemory in Studio | DataStore), session-locked SessionStore
   MapService          MapLayout.generate(seed) -> MapBuilder.build -> Workspace.Map (in init);
                       props swapped to meshes once MeshService is ready
+  MovementService     movement envelope per player (anti speed/teleport/fly); verify() gates
+                      pickups, deliveries, steals, bumps and the lock console
   BaseService         8 plots around the plaza (Workspace.Bases), income, vault, collect pad, locks
   ShardService        Workspace.Shards; pickup / carry / drop / deliver loop (10 Hz)
-  SkyEventService     initial shards, meteor showers, comets (Workspace attributes for countdowns)
+  SkyEventService     initial shards, meteor showers, comets (Workspace attributes for countdowns),
+                      welcome drop near a new player's base
   ShopService         RequestPurchase: upgrades, zone unlocks, rebirth
   DailyService        ClaimDaily: 7-day daily gift streak (amounts scale with income)
   SettingsService     SetSetting: saves the ⚙️ preferences with the player's data
@@ -108,6 +111,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `Systems/Base/CollectPadRules` | Pure: the vault is banked once per visit to the pad. |
 | `Systems/Shards/ShardRules` | Pure anti-exploit rules: pickup (distance, zone lock, capacity, drop protection), plausible delivery (anti-teleport), bump target and cooldown. |
 | `Systems/Shards/SkySchedule`, `ShardBuilder` | Pure meteor/comet scheduling (counts, tiles, rarities) on an injected Prng; shard and comet core models. |
+| `Systems/Movement/MovementRules` | Pure movement envelope: a position is trusted when reachable from the last trusted one at the server WalkSpeed (x1.35) plus a slack bucket; jump pad flights allowed along the pad's path, knockback credit spent as used. Untrusted players wait as long as an honest trip would take. |
 | `Systems/Raid/RaidRules` | Pure raid decisions: who can steal from whom (locks, beginner protection, busy, distance), base locks. |
 | `Systems/Hazards/HazardRules` | Pure: `safe` / `lava` / `void` for a character root height and the tile under it. |
 | `Systems/Persistence/*` | `PlayerDataSchema` (v5, migrations, validation), `StoreTypes`, `RobloxDataStore`, `InMemoryStore`, session-locked `SessionStore`. |
@@ -124,9 +128,12 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `Settings` | The ⚙️ toggles (sounds, effects, guide beam) read by `Sfx`, `Vfx`, `HomeGuideController`. Saved: `StateController` loads them from the first `PlayerState`, the panel sends each toggle with `SetSetting` (keys in `Shared/Config/PlayerSettings`). |
 | `Hud/ZoneAnnouncer` | Pure: which zone changes get the zone banner (never the zone you spawn in) and its texts. |
 | `Hud/CometTracker` | Pure: comet banner state from the warning until a few seconds after the crash. |
+| `Hud/CountdownCue`, `Hud/HudFeedback` | Pure: the last five seconds before a shower tick; what a PlayerState change celebrates (level up, coins, new Starlings, rebirth). |
+| `Menu/ShopViews` | Pure shop cards (locked cards show their price) and the "open on a section" scroll offset. |
 | `Bases/PromptFilter` | Hides Steal/Lock prompts locally without losing the server's `Enabled` value. |
 | `Movement/JumpFlight` | Pure: validates pad attributes and decides when a held jump pad flight ends. |
 | `Effects/Sfx`, `Effects/Vfx` | Built-in sounds; local meteors, shockwaves, target markers, camera shake. |
+| `Effects/SkyMood` | Local sky moods: the bright afternoon, and a violet dusk while a comet is on. |
 
 ## Gameplay data flow
 
