@@ -1,7 +1,8 @@
 --!strict
 --[[
-	WorldService — the Comet Raiders atmosphere: violet dusk sky full of stars, glow (bloom) for
-	the neon shards and Starlings, the gravity jump pads are tuned for, and a short respawn time.
+	WorldService — the Comet Raiders atmosphere: a bright cartoon afternoon (comets bring a violet
+	dusk on clients, see SkyMood), glow (bloom) for the neon shards and Starlings, the gravity jump
+	pads are tuned for, and a short respawn time.
 
 	Also removes leftovers of Studio place templates at runtime (the template "Baseplate" would
 	otherwise cover the void under the island). Never touches the saved place.
@@ -57,17 +58,18 @@ function WorldService.init(_self: any)
 	Lighting.Brightness = world.Brightness
 	Lighting.Ambient = world.Ambient
 	Lighting.OutdoorAmbient = world.OutdoorAmbient
-	Lighting.EnvironmentDiffuseScale = 0.6
-	Lighting.EnvironmentSpecularScale = 0.8
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.4
 	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.3
 
 	local atmosphere = findOrCreate("Atmosphere", Lighting) :: Atmosphere
-	atmosphere.Density = 0.3
-	atmosphere.Offset = 0.12
+	atmosphere.Density = 0.28
+	atmosphere.Offset = 0.2
 	atmosphere.Color = world.AtmosphereColor
 	atmosphere.Decay = world.AtmosphereDecay
-	atmosphere.Glare = 0.4
-	atmosphere.Haze = 1.4
+	atmosphere.Glare = 0.15
+	atmosphere.Haze = 0.8
 
 	local sky = findOrCreate("Sky", Lighting) :: Sky
 	sky.StarCount = world.StarCount
@@ -75,15 +77,16 @@ function WorldService.init(_self: any)
 	sky.MoonAngularSize = 14
 
 	local bloom = findOrCreate("BloomEffect", Lighting) :: BloomEffect
-	bloom.Intensity = 0.7
-	bloom.Size = 28
-	bloom.Threshold = 1.3
+	-- A higher threshold in daylight: only neon (shards, crystals, pads) blooms, not sunlit sand.
+	bloom.Intensity = 0.5
+	bloom.Size = 24
+	bloom.Threshold = 1.6
 
 	local grading = findOrCreate("ColorCorrectionEffect", Lighting) :: ColorCorrectionEffect
-	grading.Saturation = 0.18
-	grading.Contrast = 0.06
-	grading.Brightness = 0.02
-	grading.TintColor = Color3.fromRGB(255, 246, 255)
+	grading.Saturation = 0.25
+	grading.Contrast = 0.08
+	grading.Brightness = 0.03
+	grading.TintColor = Color3.fromRGB(255, 250, 245)
 
 	-- Wind for the animated grass, and soft clouds above the island.
 	Workspace.GlobalWind = world.Wind

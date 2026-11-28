@@ -45,7 +45,9 @@ local WALL_HEIGHT = 400
 local HUB_MATERIAL = Enum.Material.Pavement
 local HUB_COLOR = Color3.fromRGB(156, 148, 196)
 local ROCK_MATERIAL = Enum.Material.Rock
-local ROCK_COLOR = Color3.fromRGB(92, 76, 146)
+-- Warm mauve-brown: reads as rock in daylight (the old blue-violet read as plastic) and still
+-- matches the purple of the comet theme in the shadows.
+local ROCK_COLOR = Color3.fromRGB(122, 98, 106)
 local LAVA_MATERIAL = Enum.Material.CrackedLava
 local LAVA_COLOR = Color3.fromRGB(255, 92, 24)
 -- Layer between the surface and the rock, visible on cliffs and island edges.
@@ -58,8 +60,8 @@ local NOISE_SCALE = 26
 local EXTRA_COLORS: { [Enum.Material]: Color3 } = {
 	[Enum.Material.Ground] = Color3.fromRGB(128, 88, 60),
 	[Enum.Material.Cobblestone] = Color3.fromRGB(128, 120, 172),
-	[Enum.Material.Sandstone] = Color3.fromRGB(226, 160, 92),
-	[Enum.Material.Slate] = Color3.fromRGB(86, 64, 92),
+	[Enum.Material.Sandstone] = Color3.fromRGB(214, 142, 84),
+	[Enum.Material.Slate] = Color3.fromRGB(96, 70, 74),
 }
 
 export type DecorKind = "flower" | "bush" | "dryBush" | "pebble"
@@ -411,6 +413,39 @@ local function baseCFrame(prop: MapLayout.Prop): CFrame
 	return CFrame.new(prop.x, prop.y, prop.z) * CFrame.Angles(0, prop.yaw, 0)
 end
 
+-- Cartoon palette for props (style sheet): round canopies, saturated purple crystals, warm rock.
+local TRUNK_COLOR = Color3.fromRGB(122, 84, 54)
+local LEAF_COLORS = { Color3.fromRGB(72, 170, 70), Color3.fromRGB(100, 196, 84), Color3.fromRGB(58, 148, 64) }
+-- Dark, saturated neon: brighter neon colours bloom to pale pink in daylight.
+local CRYSTAL_COLORS = { Color3.fromRGB(112, 48, 224), Color3.fromRGB(90, 60, 230), Color3.fromRGB(138, 64, 236) }
+local EARTH_COLOR = Color3.fromRGB(150, 104, 72)
+local ISLAND_GRASS = Color3.fromRGB(98, 190, 84)
+-- Cylinder parts extend along X: this turns them upright.
+local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
+-- A cube standing on a corner: sunk into a prism's top it makes a three-faced crystal point.
+local CORNER_UP = CFrame.Angles(-math.atan(1 / math.sqrt(2)), 0, math.rad(45))
+
+-- One crystal: a square prism from `base` (its foot, already tilted) with a pointed top.
+local function crystalSpike(base: CFrame, width: number, height: number, color: Color3, parent: Instance)
+	part({
+		Name = "Crystal",
+		Size = Vector3.new(width, height, width),
+		CFrame = base * CFrame.new(0, height / 2, 0),
+		Material = Enum.Material.Neon,
+		Color = color,
+		CastShadow = false,
+	}, parent)
+	-- Edge 0.6 x width: the cube's widest slice stays inside the prism, its corner rises 0.52 x width.
+	part({
+		Name = "CrystalTip",
+		Size = Vector3.one * width * 0.6,
+		CFrame = base * CFrame.new(0, height, 0) * CORNER_UP,
+		Material = Enum.Material.Neon,
+		Color = color,
+		CastShadow = false,
+	}, parent)
+end
+
 local function buildTree(prop: MapLayout.Prop, parent: Instance)
 	local s = prop.scale
 	local base = baseCFrame(prop)
@@ -418,60 +453,70 @@ local function buildTree(prop: MapLayout.Prop, parent: Instance)
 	model.Name = "Tree"
 	part({
 		Name = "Trunk",
-		Size = Vector3.new(2 * s, 8 * s, 2 * s),
-		CFrame = base * CFrame.new(0, 4 * s, 0),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(9 * s, 1.8 * s, 1.8 * s),
+		CFrame = base * CFrame.new(0, 4.5 * s - 0.5, 0) * UPRIGHT,
 		Material = Enum.Material.Wood,
-		Color = Color3.fromRGB(116, 78, 50),
+		Color = TRUNK_COLOR,
 	}, model)
-	part({
-		Name = "Leaves",
-		Size = Vector3.new(8 * s, 6 * s, 8 * s),
-		CFrame = base * CFrame.new(0, 10 * s, 0),
-		Material = Enum.Material.Grass,
-		Color = Color3.fromRGB(70, 160, 72),
-	}, model)
-	part({
-		Name = "LeavesTop",
-		Size = Vector3.new(5 * s, 4 * s, 5 * s),
-		CFrame = base * CFrame.new(0.6 * s, 14 * s, -0.4 * s),
-		Material = Enum.Material.Grass,
-		Color = Color3.fromRGB(96, 190, 86),
-	}, model)
+	-- Round, puffy canopy (one big ball, two smaller ones) instead of stacked boxes.
+	for index, ball in { { 0, 10, 0, 8.5 }, { 2.6, 8.8, 1.2, 5.6 }, { -2.2, 11.6, -1.4, 5.2 } } do
+		part({
+			Name = "Leaves",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * ball[4] * s,
+			CFrame = base * CFrame.new(ball[1] * s, ball[2] * s, ball[3] * s),
+			Material = Enum.Material.SmoothPlastic,
+			Color = LEAF_COLORS[index],
+		}, model)
+	end
 	model.Parent = parent
 end
 
 local function buildCrystal(prop: MapLayout.Prop, parent: Instance)
 	local s = prop.scale
-	local base = baseCFrame(prop)
+	local base = baseCFrame(prop) * CFrame.new(0, -0.6, 0)
 	local model = Instance.new("Model")
 	model.Name = "Crystal"
-	local colors = { Color3.fromRGB(179, 102, 255), Color3.fromRGB(140, 110, 255), Color3.fromRGB(210, 150, 255) }
-	for index, offset in { { 0, 0, 0 }, { 1.8, -12, 1.2 }, { -1.6, 14, -0.8 } } do
-		local height = (8 - index * 1.6) * s
-		part({
-			Name = "Shard",
-			Size = Vector3.new(1.8 * s, height, 1.8 * s),
-			CFrame = base
-				* CFrame.new(offset[1] * s, height / 2 - 0.5, offset[3] * s)
-				* CFrame.Angles(math.rad(offset[2]), math.rad(45), math.rad(offset[2] / 2)),
-			Material = Enum.Material.Neon,
-			Color = colors[index],
-			Transparency = 0.15,
-			CastShadow = false,
-		}, model)
+	-- { x, z, tilt about Z (deg), tilt about X (deg), width, height }: a big spike and two leaning ones.
+	local spikes = { { 0, 0, 5, -3, 2.3, 8 }, { 1.7, 0.9, -24, 8, 1.6, 5.2 }, { -1.5, -0.8, 20, -12, 1.4, 4.2 } }
+	for index, spike in spikes do
+		crystalSpike(
+			base
+				* CFrame.new(spike[1] * s, 0, spike[2] * s)
+				* CFrame.Angles(math.rad(spike[4]), math.rad(index * 40), math.rad(spike[3])),
+			spike[5] * s,
+			spike[6] * s,
+			CRYSTAL_COLORS[index],
+			model
+		)
 	end
 	model.Parent = parent
 end
 
 local function buildRock(prop: MapLayout.Prop, parent: Instance)
 	local s = prop.scale
+	local base = baseCFrame(prop)
+	local model = Instance.new("Model")
+	model.Name = "Rock"
+	-- A boulder and a smaller one leaning on it, warm grey-mauve (near-black read as a hole).
 	part({
-		Name = "Rock",
+		Name = "Boulder",
 		Size = Vector3.new(5 * s, 4 * s, 4 * s),
-		CFrame = baseCFrame(prop) * CFrame.new(0, 1.5 * s, 0) * CFrame.Angles(math.rad(12), 0, math.rad(-8)),
-		Material = Enum.Material.Basalt,
-		Color = Color3.fromRGB(58, 44, 54),
-	}, parent)
+		CFrame = base * CFrame.new(0, 1.5 * s, 0) * CFrame.Angles(math.rad(12), 0, math.rad(-8)),
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(104, 86, 92),
+	}, model)
+	part({
+		Name = "Boulder",
+		Size = Vector3.new(2.8 * s, 2.4 * s, 2.6 * s),
+		CFrame = base
+			* CFrame.new(2.6 * s, 0.9 * s, 1.2 * s)
+			* CFrame.Angles(math.rad(-10), math.rad(30), math.rad(14)),
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(124, 104, 108),
+	}, model)
+	model.Parent = parent
 end
 
 local function buildPillar(prop: MapLayout.Prop, parent: Instance)
@@ -481,20 +526,19 @@ local function buildPillar(prop: MapLayout.Prop, parent: Instance)
 	model.Name = "SkyPillar"
 	part({
 		Name = "Base",
-		Size = Vector3.new(4 * s, 2 * s, 4 * s),
-		CFrame = base * CFrame.new(0, 1 * s, 0),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2 * s, 4.4 * s, 4.4 * s),
+		CFrame = base * CFrame.new(0, 1 * s, 0) * UPRIGHT,
 		Material = Enum.Material.Rock,
 		Color = ROCK_COLOR,
 	}, model)
-	part({
-		Name = "Crystal",
-		Size = Vector3.new(2.4 * s, 10 * s, 2.4 * s),
-		CFrame = base * CFrame.new(0, 7 * s, 0) * CFrame.Angles(0, math.rad(45), 0),
-		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(190, 172, 255),
-		Transparency = 0.2,
-		CastShadow = false,
-	}, model)
+	crystalSpike(
+		base * CFrame.new(0, 1.6 * s, 0) * CFrame.Angles(0, math.rad(45), 0),
+		2.4 * s,
+		9 * s,
+		CRYSTAL_COLORS[2],
+		model
+	)
 	model.Parent = parent
 end
 
@@ -503,24 +547,28 @@ local function buildFloatingIsland(prop: MapLayout.Prop, parent: Instance)
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
 	model.Name = "FloatingIsland"
+	-- Round grass cap over an earth layer and a rocky point, like the style sheet's sky islands.
 	part({
 		Name = "Top",
-		Size = Vector3.new(16 * s, 3 * s, 16 * s),
-		CFrame = base,
-		Material = Enum.Material.Grass,
-		Color = Color3.fromRGB(86, 178, 78),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(3 * s, 16 * s, 16 * s),
+		CFrame = base * UPRIGHT,
+		Material = Enum.Material.SmoothPlastic,
+		Color = ISLAND_GRASS,
 	}, model)
 	part({
-		Name = "Rock",
-		Size = Vector3.new(12 * s, 9 * s, 12 * s),
-		CFrame = base * CFrame.new(0, -6 * s, 0),
-		Material = Enum.Material.Rock,
-		Color = ROCK_COLOR,
+		Name = "Earth",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(6 * s, 13 * s, 13 * s),
+		CFrame = base * CFrame.new(0, -4.4 * s, 0) * UPRIGHT,
+		Material = Enum.Material.Ground,
+		Color = EARTH_COLOR,
 	}, model)
 	part({
 		Name = "RockTip",
-		Size = Vector3.new(6 * s, 6 * s, 6 * s),
-		CFrame = base * CFrame.new(0, -13 * s, 0) * CFrame.Angles(0, math.rad(45), 0),
+		Size = Vector3.one * 8 * s,
+		-- Corner pointing down: the island's underside tapers to a point.
+		CFrame = base * CFrame.new(0, -9 * s, 0) * CFrame.Angles(math.pi, 0, 0) * CORNER_UP,
 		Material = Enum.Material.Rock,
 		Color = ROCK_COLOR,
 	}, model)
@@ -567,25 +615,50 @@ local function buildVolcano(prop: MapLayout.Prop, parent: Instance)
 	local base = baseCFrame(prop)
 	local model = Instance.new("Model")
 	model.Name = "Volcano"
-	local rock = Color3.fromRGB(96, 58, 54)
-	local tiers = { { 40, 10 }, { 28, 10 }, { 18, 9 } }
+	-- Round stepped cone (five cylinders, not three boxes) with glowing lava streams down its steps.
+	-- Dark, warm rock: lighter browns render bright red in daylight with the colour grading.
+	local rocks = {
+		Color3.fromRGB(120, 78, 66),
+		Color3.fromRGB(110, 72, 62),
+		Color3.fromRGB(100, 66, 60),
+		Color3.fromRGB(90, 60, 58),
+		Color3.fromRGB(80, 54, 54),
+	}
+	local lava = Color3.fromRGB(255, 104, 28)
+	local streams = { math.rad(35), math.rad(160), math.rad(275) }
+	local diameters = { 42, 35, 28, 21, 15 }
+	local tierHeight = 6 * s
 	local y = -1
-	for index, tier in tiers do
+	for index, size in diameters do
+		local diameter = size * s
+		local centre = y + tierHeight / 2
 		part({
 			Name = `Cone{index}`,
-			Size = Vector3.new(tier[1] * s, tier[2] * s, tier[1] * s),
-			CFrame = base * CFrame.new(0, y + tier[2] * s / 2, 0) * CFrame.Angles(0, math.rad(index * 17), 0),
-			Material = Enum.Material.Basalt,
-			Color = rock,
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(tierHeight, diameter, diameter),
+			CFrame = base * CFrame.new(0, centre, 0) * UPRIGHT,
+			Material = Enum.Material.SmoothPlastic,
+			Color = rocks[index],
 		}, model)
-		y += tier[2] * s
+		for _, angle in streams do
+			part({
+				Name = "LavaStream",
+				Size = Vector3.new(0.8, tierHeight + 0.2, 3 * s),
+				CFrame = base * CFrame.Angles(0, angle, 0) * CFrame.new(diameter / 2 - 0.25, centre, 0),
+				Material = Enum.Material.Neon,
+				Color = lava,
+				CastShadow = false,
+			}, model)
+		end
+		y += tierHeight
 	end
 	local crater = part({
 		Name = "Crater",
-		Size = Vector3.new(12 * s, 1.5 * s, 12 * s),
-		CFrame = base * CFrame.new(0, y, 0),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.5 * s, 12 * s, 12 * s),
+		CFrame = base * CFrame.new(0, y, 0) * UPRIGHT,
 		Material = Enum.Material.Neon,
-		Color = Color3.fromRGB(255, 96, 24),
+		Color = lava,
 		CastShadow = false,
 	}, model)
 	local fire = Instance.new("Fire")
@@ -600,10 +673,11 @@ local function buildVolcano(prop: MapLayout.Prop, parent: Instance)
 	smoke.Opacity = 0.18
 	smoke.Color = Color3.fromRGB(80, 60, 90)
 	smoke.Parent = crater
+	-- A small glow only: a wide one dyed the whole cone bright red in daylight.
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 110, 40)
-	light.Range = 50
-	light.Brightness = 3
+	light.Range = 16
+	light.Brightness = 2
 	light.Parent = crater
 	model.Parent = parent
 end

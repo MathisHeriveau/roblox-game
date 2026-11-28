@@ -144,15 +144,21 @@ local GameConfig = {
 		BurnNoticeSeconds = 4,
 	}),
 
+	-- Bright cartoon afternoon (style sheet biomes): the old violet dusk made every zone dark and
+	-- muddy. The dusk now only comes with a comet (client SkyMood).
 	World = table.freeze({
-		ClockTime = 19.6,
-		Brightness = 2.2,
-		Ambient = Color3.fromRGB(88, 74, 140),
-		OutdoorAmbient = Color3.fromRGB(150, 128, 205),
+		ClockTime = 15,
+		Brightness = 3,
+		Ambient = Color3.fromRGB(120, 110, 150),
+		OutdoorAmbient = Color3.fromRGB(175, 165, 205),
 		FogColor = Color3.fromRGB(120, 92, 200),
-		AtmosphereColor = Color3.fromRGB(199, 170, 255),
-		AtmosphereDecay = Color3.fromRGB(106, 80, 190),
+		AtmosphereColor = Color3.fromRGB(205, 220, 255),
+		AtmosphereDecay = Color3.fromRGB(150, 170, 235),
 		StarCount = 4000,
+		-- Comet dusk (SkyMood): sunset light, violet haze, stars coming out.
+		DuskClockTime = 18.3,
+		DuskAtmosphereColor = Color3.fromRGB(214, 160, 255),
+		DuskAtmosphereDecay = Color3.fromRGB(120, 70, 200),
 		-- Sways the animated grass (Terrain.Decoration, set in the project files).
 		Wind = Vector3.new(6, 0, 3),
 		-- Soft pink-white clouds (Terrain.Clouds).

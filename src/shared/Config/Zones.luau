@@ -70,7 +70,8 @@ local LIST: { Zone } = {
 		heightAmplitude = 8,
 		lavaChance = 0,
 		topMaterial = Enum.Material.Sand,
-		topColor = Color3.fromRGB(246, 194, 107),
+		-- Warmer than the UI colour: the pale sand read as cream/white in daylight.
+		topColor = Color3.fromRGB(240, 180, 98),
 	},
 	{
 		tier = 3,
@@ -86,7 +87,7 @@ local LIST: { Zone } = {
 		heightAmplitude = 8,
 		lavaChance = 0.2,
 		topMaterial = Enum.Material.Basalt,
-		topColor = Color3.fromRGB(104, 70, 74),
+		topColor = Color3.fromRGB(112, 72, 66),
 	},
 	{
 		tier = 4,

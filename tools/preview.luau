@@ -70,15 +70,15 @@ end)
 
 local HUB_COLOR = { 156, 148, 196 }
 local LAVA_COLOR = { 255, 92, 24 }
-local ROCK_COLOR = { 92, 76, 146 }
+local ROCK_COLOR = { 122, 98, 106 }
 local WOOD_COLOR = { 163, 116, 74 }
 local PROP_COLORS: { [string]: Canvas.Color } = {
 	tree = { 46, 130, 52 },
-	crystal = { 190, 120, 255 },
-	rock = { 58, 44, 54 },
-	pillar = { 205, 190, 255 },
+	crystal = { 124, 60, 228 },
+	rock = { 104, 86, 92 },
+	pillar = { 124, 60, 228 },
 	arch = { 214, 160, 98 },
-	volcano = { 120, 60, 50 },
+	volcano = { 110, 72, 62 },
 	floatingIsland = { 86, 178, 78 },
 }
 local PAD_COLORS: { [string]: Canvas.Color } = { up = { 190, 120, 255 }, down = { 80, 220, 255 } }
@@ -513,7 +513,7 @@ do
 						{ 60, 150, 64 }
 					)
 				elseif p.kind == "crystal" then
-					box(p.x - k, p.x + k, p.z - k, p.z + k, p.y, p.y + 8 * k, { 220, 170, 255 }, { 170, 100, 255 })
+					box(p.x - k, p.x + k, p.z - k, p.z + k, p.y, p.y + 8 * k, { 160, 90, 245 }, { 112, 48, 224 })
 				elseif p.kind == "rock" then
 					box(
 						p.x - 2.5 * k,
@@ -522,8 +522,8 @@ do
 						p.z + 2 * k,
 						p.y,
 						p.y + 4 * k,
-						{ 80, 64, 74 },
-						{ 58, 44, 54 }
+						{ 124, 104, 108 },
+						{ 104, 86, 92 }
 					)
 				elseif p.kind == "pillar" then
 					box(
@@ -537,9 +537,23 @@ do
 						{ 190, 172, 255 }
 					)
 				elseif p.kind == "volcano" then
-					box(p.x - 22, p.x + 22, p.z - 22, p.z + 22, p.y, p.y + 10, { 110, 64, 58 }, { 80, 50, 50 })
-					box(p.x - 14, p.x + 14, p.z - 14, p.z + 14, p.y + 10, p.y + 22, { 120, 70, 62 }, { 86, 54, 52 })
-					box(p.x - 7, p.x + 7, p.z - 7, p.z + 7, p.y + 22, p.y + 30, LAVA_COLOR, { 96, 58, 54 })
+					-- Five tiers 6 studs high (MapBuilder buildVolcano), lava crater on top.
+					for index, radius in { 21, 17.5, 14, 10.5, 7.5 } do
+						local y0 = p.y - 1 + (index - 1) * 6
+						local top = if index == 5
+							then LAVA_COLOR
+							else { 120 - index * 8, 78 - index * 4, 66 - index * 2 }
+						box(
+							p.x - radius,
+							p.x + radius,
+							p.z - radius,
+							p.z + radius,
+							y0,
+							y0 + 6,
+							top,
+							{ 100 - index * 8, 66 - index * 4, 60 - index * 2 }
+						)
+					end
 				elseif p.kind == "arch" then
 					local ax, az = math.cos(p.yaw) * 7, math.sin(p.yaw) * 7
 					box(
