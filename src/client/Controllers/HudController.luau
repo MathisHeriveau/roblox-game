@@ -4,7 +4,8 @@
 	left column, UI/HudLayout), carried shards, the candy SHOP / REBIRTH buttons ("!" when
 	something is affordable) and the zone banner shown when walking into another zone. Hidden
 	behind the title screen until PLAY. Level ups (toast + chime) and coin gains pop their widget,
-	a new Starling at home chimes with a golden ring (Hud/HudFeedback decides).
+	a new Starling at home chimes with a golden ring, a rebirth gets a double chime and a big ring
+	(Hud/HudFeedback decides).
 
 	Owns the top-centre column, a vertical stack where other controllers mount their banners
 	(`HudController.mountTop(item, HudController.TopSlot.X)`, from their init()): sky event
@@ -80,7 +81,7 @@ local function pop(target: UIScale, peak: number)
 end
 
 local function celebrate(state: PlayerState)
-	local current = { level = state.level, coins = state.coins, starlings = state.starlings }
+	local current = { level = state.level, coins = state.coins, starlings = state.starlings, rebirths = state.rebirths }
 	local feedback = HudFeedback.compare(previous, current)
 	previous = current
 	if feedback.coinsGained > 0 then
@@ -91,6 +92,19 @@ local function celebrate(state: PlayerState)
 		pop(levelPop, 1.35)
 		Sfx.chime(0.55)
 		NotificationController.show(`⭐ LEVEL UP! You are level {level}!`, "success")
+	end
+	-- A rebirth is the biggest moment of a run: a double chime, a big golden ring, the badges pop
+	-- (the server's toast says the new bonus).
+	if feedback.rebirth then
+		Sfx.chime(0.7)
+		task.delay(0.4, Sfx.chime, 0.7)
+		pop(levelPop, 1.5)
+		pop(coinPop, 1.25)
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			Vfx.shockwave(root.Position - Vector3.new(0, 2.5, 0), Theme.Color.Gold, 24)
+		end
 	end
 	-- A Starling hatched at home: a chime and a golden ring where you stand (the toast says which).
 	if feedback.starlingsGained > 0 then

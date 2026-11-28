@@ -52,6 +52,18 @@ return function()
 			expect(HudFeedback.compare({ level = 1, coins = 0 }, { level = 1, coins = 0 }).starlingsGained).to.equal(0)
 		end)
 
+		it("celebrates a rebirth with its new count (playtest: only a toast)", function()
+			local feedback = HudFeedback.compare(
+				{ level = 30, coins = 2e6, rebirths = 0 },
+				{ level = 1, coins = 0, rebirths = 1 }
+			)
+			expect(feedback.rebirth).to.equal(1)
+			expect(
+				HudFeedback.compare({ level = 3, coins = 0, rebirths = 2 }, { level = 4, coins = 0, rebirths = 2 }).rebirth
+			).to.equal(nil)
+			expect(HudFeedback.compare(nil, { level = 1, coins = 0, rebirths = 5 }).rebirth).to.equal(nil)
+		end)
+
 		it("does not celebrate the level reset of a rebirth", function()
 			expect(HudFeedback.compare({ level = 30, coins = 2e6 }, { level = 1, coins = 0 }).levelUp).to.equal(nil)
 		end)
