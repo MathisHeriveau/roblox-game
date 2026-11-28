@@ -27,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 local Economy = require(ReplicatedStorage.Shared.Game.Economy)
 local Format = require(ReplicatedStorage.Shared.Game.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local HatchHype = require(ReplicatedStorage.Shared.Game.HatchHype)
 local Log = require(ReplicatedStorage.Shared.Utils.Log)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Signal = require(ReplicatedStorage.Shared.Utils.Signal)
@@ -38,6 +39,7 @@ local MovementService = require(Server.Services.MovementService)
 local Notifier = require(Server.Systems.Notifier)
 local PlayerDataService = require(Server.Services.PlayerDataService)
 local ServerConfig = require(Server.ServerConfig)
+local ServerNet = require(Server.Systems.ServerNet)
 local ShardBuilder = require(Server.Systems.Shards.ShardBuilder)
 local ShardRules = require(Server.Systems.Shards.ShardRules)
 
@@ -241,6 +243,25 @@ local function deliver(player: Player, root: BasePart, maxSpeed: number, now: nu
 			)
 		else
 			Notifier.send(player, `Base full: sold a {label} for 💰{Format.compact(placement.soldValue)}`, "coins")
+		end
+	end
+
+	-- The hatch moment: the deliverer's client plays the reveal of the best hatch; a big one
+	-- (HatchHype.announces) is also told to the whole server.
+	local bestIndex = HatchHype.best(delivered :: { any })
+	if bestIndex then
+		local best = delivered[bestIndex]
+		local event = {
+			kind = "hatch",
+			userId = player.UserId,
+			rarity = best.rarity,
+			shiny = best.shiny,
+			count = #delivered,
+		}
+		if HatchHype.announces(best.rarity, best.shiny) then
+			ServerNet.fireAllClients("WorldEvent", event)
+		else
+			ServerNet.fireClient("WorldEvent", player, event)
 		end
 	end
 end

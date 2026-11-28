@@ -14,7 +14,6 @@
 	the server decides every reward. One modal at a time (UI/Modal).
 ]]
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -31,7 +30,7 @@ local PlayerStateTypes = require(ReplicatedStorage.Shared.Types.PlayerState)
 local RoundButton = require(script.Parent.Parent.UI.Components.RoundButton)
 local Settings = require(script.Parent.Parent.Settings)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
-local StarlingBuilder = require(ReplicatedStorage.Shared.Game.StarlingBuilder)
+local StarlingViewport = require(script.Parent.Parent.UI.Components.StarlingViewport)
 local StateController = require(script.Parent.StateController)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TitleController = require(script.Parent.TitleController)
@@ -95,30 +94,6 @@ type IndexCard = {
 	stroke: UIStroke,
 }
 
-local function starlingViewport(rarity: number, shiny: boolean): ViewportFrame
-	local viewport = Create("ViewportFrame", {
-		Name = "Model",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 100),
-		Ambient = Color3.fromRGB(200, 196, 220),
-		LightColor = Color3.new(1, 1, 1),
-		LightDirection = Vector3.new(-0.3, -1, 0.5),
-	}) :: ViewportFrame
-	local model = StarlingBuilder.build(rarity, shiny, CFrame.new())
-	-- Not a world Starling: keep AmbientController from animating it.
-	CollectionService:RemoveTag(model, StarlingBuilder.TAG)
-	model.Parent = viewport
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 32
-	local center, size = model:GetBoundingBox()
-	local distance = (size.Magnitude / 2) / math.tan(math.rad(camera.FieldOfView / 2)) * 0.92
-	-- The Starling faces -Z: look at it from the front, slightly above and to the side.
-	camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(0.18, 0.22, -1).Unit * distance, center.Position)
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-	return viewport
-end
-
 local function buildIndex(): Entry
 	local panel = Panel.new("StarlingIndex", "STARLING INDEX", Vector2.new(820, 520))
 	list(panel.body, 10)
@@ -149,7 +124,7 @@ local function buildIndex(): Entry
 
 	local cards: { [string]: IndexCard } = {}
 	for position, entry in MenuViews.index({}).entries do
-		local viewport = starlingViewport(entry.rarity, entry.shiny)
+		local viewport = StarlingViewport.new(entry.rarity, entry.shiny)
 		local title = Panel.text({
 			Name = "Title",
 			Position = UDim2.fromOffset(4, 102),
@@ -196,6 +171,15 @@ local function buildIndex(): Entry
 		cards[entry.key] =
 			{ viewport = viewport, spot = spot, title = title, income = income, frame = frame, stroke = stroke }
 	end
+	-- Built before the mesh Starling replicates: swap the Part Starlings for it once it is here.
+	StarlingViewport.onMeshesReady(function()
+		for _, entry in MenuViews.index({}).entries do
+			local card = cards[entry.key]
+			if card then
+				StarlingViewport.rebuild(card.viewport, entry.rarity, entry.shiny)
+			end
+		end
+	end)
 
 	local function render()
 		local state = StateController.get()

@@ -79,6 +79,23 @@ return function()
 		end)
 	end)
 
+	describe("Economy.bestStarling", function()
+		it("picks the Starling that earns the most, nil when empty", function()
+			expect(Economy.bestStarling({})).to.equal(nil)
+			-- Shiny Epic: 25 x 3 = 75/s, under a Legendary's 120/s.
+			local best = Economy.bestStarling({
+				{ rarity = 2, shiny = false },
+				{ rarity = 4, shiny = false },
+				{ rarity = 3, shiny = true },
+			}) :: Economy.Starling
+			expect(best.rarity).to.equal(4)
+			local shiny = Economy.bestStarling({ { rarity = 3, shiny = false }, { rarity = 3, shiny = true } })
+			expect((shiny :: Economy.Starling).shiny).to.equal(true)
+			local plain = Economy.bestStarling({ { rarity = 1, shiny = false }, { rarity = 5, shiny = false } })
+			expect((plain :: Economy.Starling).rarity).to.equal(5)
+		end)
+	end)
+
 	describe("Economy.placeStarling", function()
 		it("uses a free pedestal first", function()
 			local placement = Economy.placeStarling({ starling(1) }, 4, starling(2), 0)

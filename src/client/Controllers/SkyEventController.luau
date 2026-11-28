@@ -3,7 +3,8 @@
 	SkyEventController — makes the sky events felt: countdowns (the last five seconds tick, the
 	countdown pill pops), a whistle and a toast when a shower falls, the comet banner and target
 	marker, a violet dusk while a comet is on (SkyMood), meteor/comet visuals timed on the server
-	clock, bump shockwaves and camera shake.
+	clock, bump shockwaves and camera shake, and the ⚡ LUCKY STORM banner (coming / on) with its
+	fanfare.
 	The banners live in the HUD's top-centre column (HudController.mountTop).
 	Purely cosmetic: shards exist and are collected server-side regardless.
 ]]
@@ -20,6 +21,8 @@ local EventBanner = require(script.Parent.Parent.UI.Components.EventBanner)
 local Format = require(ReplicatedStorage.Shared.Game.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local HudController = require(script.Parent.HudController)
+local Luck = require(ReplicatedStorage.Shared.Game.Luck)
+local LuckBanner = require(script.Parent.Parent.UI.Components.LuckBanner)
 local NotificationController = require(script.Parent.NotificationController)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
@@ -36,6 +39,8 @@ local SkyEventController = {
 }
 
 local banner: EventBanner.EventBanner
+local luckBanner: LuckBanner.LuckBanner
+local luckPop: UIScale
 local tracker = CometTracker.new()
 local lastCountdownSecond: number? = nil
 local countdownPop: UIScale
@@ -105,6 +110,14 @@ local function onWorldEvent(payload: unknown)
 	elseif event.kind == "bump" and typeof(event.position) == "Vector3" then
 		Vfx.shockwave(event.position, Theme.Color.Gold, 10)
 		Sfx.playAt(Sfx.BUMP, event.position, 0.7)
+	elseif event.kind == "luck" then
+		-- Fanfare: the storm is on (the server's toast says what it does).
+		Sfx.chime(0.8)
+		Sfx.play(Sfx.WHISTLE, 0.45, 1.9)
+		luckPop.Scale = 1.3
+		TweenService:Create(luckPop, TweenInfo.new(0.6, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
 	end
 end
 
@@ -143,6 +156,22 @@ local function updateTexts()
 		else ""
 	banner.setCountdowns(meteorText, cometText)
 
+	local now = Workspace:GetServerTimeNow()
+	local luck = Luck.status(now, Workspace:GetAttribute("LuckStartsAt"), Workspace:GetAttribute("LuckEndsAt"), events)
+	if luck.phase == "active" then
+		luckBanner.show(
+			"LUCKY STORM!",
+			`x{events.LuckMultiplier} LUCK · double showers · {Format.duration(luck.seconds)} left`,
+			true
+		)
+		-- A slow heartbeat while it lasts (this runs 4 times a second).
+		luckPop.Scale = 1 + 0.035 * math.sin(now * 5)
+	elseif luck.phase == "soon" then
+		luckBanner.show("LUCKY STORM SOON", `x{events.LuckMultiplier} luck in {Format.duration(luck.seconds)}!`, false)
+	else
+		luckBanner.hide()
+	end
+
 	local status = tracker:status(Workspace:GetServerTimeNow())
 	if status then
 		banner.showComet(status.title, status.subtitle)
@@ -161,6 +190,11 @@ function SkyEventController.init(_self: any)
 	countdownPop.Parent = banner.countdowns
 	HudController.mountTop(banner.countdowns, HudController.TopSlot.Countdowns)
 	HudController.mountTop(banner.comet, HudController.TopSlot.Comet)
+	luckBanner = LuckBanner.new()
+	luckPop = Instance.new("UIScale")
+	luckPop.Name = "LuckPop"
+	luckPop.Parent = luckBanner.root
+	HudController.mountTop(luckBanner.root, HudController.TopSlot.Luck)
 end
 
 function SkyEventController.start(_self: any)

@@ -19,6 +19,8 @@ Lifecycle.boot({
 	require(Controllers.BaseController),
 	require(Controllers.HomeGuideController),
 	require(Controllers.SkyEventController),
+	require(Controllers.HatchController),
+	require(Controllers.PetController),
 	require(Controllers.InputController),
 	require(Controllers.JumpPadController),
 	require(Controllers.AmbientController),

@@ -8,8 +8,11 @@
 	  - Every MeteorIntervalSeconds a shower drops shards across the zones (more players = more).
 	  - Every CometIntervalSeconds a comet is announced CometWarningSeconds ahead (banner + target
 	    marker for everyone), then crashes and leaves a rare comet core plus scattered shards.
+	  - Every LuckIntervalSeconds a ⚡ LUCKY STORM (Game/Luck) gives LuckDurationSeconds of better
+	    odds and faster showers to the whole server.
 
-	Timings are replicated as Workspace attributes (NextMeteorAt / NextCometAt, in server time) so
+	Timings are replicated as Workspace attributes (NextMeteorAt / NextCometAt, LuckStartsAt /
+	LuckEndsAt, in server time) so
 	clients show countdowns without extra traffic. Visual effects are cosmetic WorldEvents.
 ]]
 
@@ -20,6 +23,7 @@ local Workspace = game:GetService("Workspace")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local Log = require(ReplicatedStorage.Shared.Utils.Log)
+local Luck = require(ReplicatedStorage.Shared.Game.Luck)
 local Prng = require(ReplicatedStorage.Shared.Utils.Prng)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 local Server = ServerScriptService.Server
@@ -49,8 +53,16 @@ local function tilePosition(impact: SkySchedule.Impact): Vector3
 	return Vector3.new(impact.tile.x, impact.tile.height, impact.tile.z)
 end
 
+local luckStartsAt, luckEndsAt = 0, 0
+
+-- The ⚡ LUCKY STORM multiplier right now (1 outside a storm).
+local function luckNow(): number
+	local now = serverNow()
+	return if now >= luckStartsAt and now < luckEndsAt then events.LuckMultiplier else 1
+end
+
 local function launchMeteors(count: number, delay: number)
-	local impacts = SkySchedule.meteorImpacts(rng, MapService.getLayout(), count, ShardService.isTileFree)
+	local impacts = SkySchedule.meteorImpacts(rng, MapService.getLayout(), count, ShardService.isTileFree, luckNow())
 	local payload = {}
 	for _, impact in impacts do
 		if ShardService.spawnAt(impact.tile, impact.rarity, impact.shiny, false, delay) then
@@ -113,20 +125,44 @@ function SkyEventService.start(_self: any)
 	local pendingComet: { SkySchedule.Impact }? = nil
 	local warned = false
 
+	luckStartsAt, luckEndsAt = Luck.firstWindow(serverNow(), events)
+	Workspace:SetAttribute("LuckStartsAt", luckStartsAt)
+	Workspace:SetAttribute("LuckEndsAt", luckEndsAt)
+	local luckAnnounced = false
+
 	while true do
 		task.wait(0.5)
 		local now = serverNow()
 
+		if not luckAnnounced and now >= luckStartsAt then
+			luckAnnounced = true
+			-- Showers come faster right away, not after the current wait.
+			nextMeteor = math.min(nextMeteor, now + events.MeteorIntervalSeconds / events.LuckShowerSpeedup)
+			Workspace:SetAttribute("NextMeteorAt", nextMeteor)
+			ServerNet.fireAllClients("WorldEvent", { kind = "luck", endsAt = luckEndsAt })
+			Notifier.broadcast(`⚡ LUCKY STORM! x{events.LuckMultiplier} luck and double meteor showers!`, "success")
+		end
+		if now >= luckEndsAt then
+			luckStartsAt, luckEndsAt = Luck.nextWindow(luckStartsAt, events)
+			luckAnnounced = false
+			Workspace:SetAttribute("LuckStartsAt", luckStartsAt)
+			Workspace:SetAttribute("LuckEndsAt", luckEndsAt)
+		end
+
 		if now >= nextMeteor then
 			local count = SkySchedule.meteorCount(#Players:GetPlayers(), events)
 			launchMeteors(count, events.ImpactDelaySeconds)
-			nextMeteor = now + events.MeteorIntervalSeconds
+			local interval = if luckNow() > 1
+				then events.MeteorIntervalSeconds / events.LuckShowerSpeedup
+				else events.MeteorIntervalSeconds
+			nextMeteor = now + interval
 			Workspace:SetAttribute("NextMeteorAt", nextMeteor)
 		end
 
 		if not warned and now >= nextComet - events.CometWarningSeconds then
 			warned = true
-			local impacts = SkySchedule.cometImpacts(rng, MapService.getLayout(), events, ShardService.isTileFree)
+			local impacts =
+				SkySchedule.cometImpacts(rng, MapService.getLayout(), events, ShardService.isTileFree, luckNow())
 			if #impacts > 0 then
 				pendingComet = impacts
 				local core = impacts[1]

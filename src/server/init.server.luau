@@ -27,5 +27,6 @@ Lifecycle.boot({
 	require(Services.BumpService),
 	require(Services.HazardService),
 	require(Services.LeaderstatsService),
+	require(Services.PetService),
 	require(Services.PlayerStateService),
 })

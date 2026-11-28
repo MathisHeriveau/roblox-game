@@ -136,6 +136,19 @@ function Economy.starlingIncome(starling: Starling): number
 	return if starling.shiny then base * Rarities.SHINY_MULTIPLIER else base
 end
 
+-- The Starling that earns the most (the one that follows its owner around), nil when none.
+function Economy.bestStarling(starlings: { Starling }): Starling?
+	local best: Starling? = nil
+	local bestIncome = -math.huge
+	for _, starling in starlings do
+		local income = Economy.starlingIncome(starling)
+		if income > bestIncome then
+			best, bestIncome = starling, income
+		end
+	end
+	return best
+end
+
 -- Whole coins per second produced by a base (fractions are dropped: data stores integers).
 function Economy.incomePerSecond(starlings: { Starling }, rebirths: number, indexCount: number?): number
 	local total = 0
