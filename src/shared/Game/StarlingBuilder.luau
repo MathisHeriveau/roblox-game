@@ -144,7 +144,8 @@ end
 function StarlingBuilder.meshTemplate(container: Instance?): Model?
 	local models = container or ReplicatedStorage:FindFirstChild("Models")
 	local template = models and models:FindFirstChild("Starling")
-	if template and template:IsA("Model") and template:FindFirstChild("Body") then
+	-- Pieces may sit one level down, depending on the importer's hierarchy settings.
+	if template and template:IsA("Model") and template:FindFirstChild("Body", true) then
 		return template
 	end
 	return nil
@@ -182,12 +183,12 @@ local function buildFromMeshes(template: Model, rarityId: number, shiny: boolean
 	model:SetAttribute("Rarity", rarityId)
 	model:SetAttribute("Shiny", shiny)
 
-	local templateBody = template:FindFirstChild("Body") :: BasePart
+	local templateBody = template:FindFirstChild("Body", true) :: BasePart
 	local yaw = template:GetAttribute("YawOffset")
 	local origin = templateBody.CFrame * CFrame.Angles(0, math.rad(if type(yaw) == "number" then yaw else 0), 0)
 	local body: BasePart? = nil
 	for _, name in StarlingBuilder.meshPieces(rarityId) do
-		local source = template:FindFirstChild(name)
+		local source = template:FindFirstChild(name, true)
 		if source and source:IsA("BasePart") then
 			local copy = source:Clone()
 			copy.Anchored = true

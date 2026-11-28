@@ -146,6 +146,24 @@ return function()
 			template:Destroy()
 		end)
 
+		it("finds pieces the importer nested one level down", function()
+			local template = fakeTemplate()
+			local group = Instance.new("Model")
+			group.Name = "StarlingMeshes"
+			for _, child in template:GetChildren() do
+				child.Parent = group
+			end
+			group.Parent = template
+			local container = Instance.new("Folder")
+			template.Parent = container
+			expect(StarlingBuilder.meshTemplate(container)).to.equal(template)
+			local model = StarlingBuilder.build(4, false, CFrame.new(1, 2, 3), template)
+			expect(model:FindFirstChild("Crown")).to.be.ok()
+			expect((model.PrimaryPart :: BasePart).CFrame.Position.Y).to.be.near(2, 1e-3)
+			model:Destroy()
+			container:Destroy()
+		end)
+
 		it("picks the expression and accessories per rarity", function()
 			local function has(rarity: number, name: string): boolean
 				return table.find(StarlingBuilder.meshPieces(rarity), name) ~= nil
