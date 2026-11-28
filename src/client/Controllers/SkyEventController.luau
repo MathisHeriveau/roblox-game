@@ -1,27 +1,35 @@
 --!strict
 --[[
-	SkyEventController — makes the sky events felt: countdowns, the comet banner and target marker,
-	meteor/comet visuals timed on the server clock, bump shockwaves and camera shake.
+	SkyEventController — makes the sky events felt: countdowns (the last five seconds tick, the
+	countdown pill pops), a whistle and a toast when a shower falls, the comet banner and target
+	marker, a violet dusk while a comet is on (SkyMood), meteor/comet visuals timed on the server
+	clock, bump shockwaves and camera shake.
 	The banners live in the HUD's top-centre column (HudController.mountTop).
 	Purely cosmetic: shards exist and are collected server-side regardless.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local ClientNet = require(ReplicatedStorage.Shared.Net.ClientNet)
 local CometTracker = require(script.Parent.Parent.Hud.CometTracker)
+local CountdownCue = require(script.Parent.Parent.Hud.CountdownCue)
 local EventBanner = require(script.Parent.Parent.UI.Components.EventBanner)
 local Format = require(ReplicatedStorage.Shared.Game.Format)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local HudController = require(script.Parent.HudController)
+local NotificationController = require(script.Parent.NotificationController)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local SkyMood = require(script.Parent.Parent.Effects.SkyMood)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Vfx = require(script.Parent.Parent.Effects.Vfx)
 
 local events = GameConfig.Events
+local DUSK_SECONDS = 6
+local DAWN_SECONDS = 10
 
 local SkyEventController = {
 	name = "SkyEventController",
@@ -29,6 +37,8 @@ local SkyEventController = {
 
 local banner: EventBanner.EventBanner
 local tracker = CometTracker.new()
+local lastCountdownSecond: number? = nil
+local countdownPop: UIScale
 -- Removes the current comet's target marker (kept until the banner ends: it shows where the core is).
 local removeMarker: (() -> ())? = nil
 
@@ -66,6 +76,11 @@ local function onWorldEvent(payload: unknown)
 				Vfx.meteor(impact.position, rarityColor(impact.rarity), event.impactAt, events.ImpactDelaySeconds, 1)
 			end
 		end
+		if count > 0 then
+			-- The falling whistle, pitched up: the shower is the moment to run.
+			Sfx.play(Sfx.WHISTLE, 0.5, 1.5)
+			NotificationController.show(`☄️ METEOR SHOWER! {count} shards are falling!`, "info")
+		end
 	elseif
 		event.kind == "cometWarning"
 		and typeof(event.position) == "Vector3"
@@ -101,8 +116,22 @@ local function countdown(attribute: string): number?
 	return at - Workspace:GetServerTimeNow()
 end
 
+-- The last seconds before a shower tick, higher and higher, and the countdown pill pops.
+local function cueCountdown(meteorIn: number?)
+	local tick
+	tick, lastCountdownSecond = CountdownCue.step(lastCountdownSecond, meteorIn)
+	if tick then
+		Sfx.play(Sfx.CLICK, 0.45, 0.8 + (CountdownCue.TICK_FROM - tick) * 0.12)
+		countdownPop.Scale = 1.12
+		TweenService:Create(countdownPop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+	end
+end
+
 local function updateTexts()
 	local meteorIn = countdown("NextMeteorAt")
+	cueCountdown(meteorIn)
 	local cometIn = countdown("NextCometAt")
 	local meteorText = if meteorIn == nil
 		then ""
@@ -117,14 +146,19 @@ local function updateTexts()
 	local status = tracker:status(Workspace:GetServerTimeNow())
 	if status then
 		banner.showComet(status.title, status.subtitle)
+		SkyMood.set("dusk", DUSK_SECONDS)
 	else
 		clearMarker()
 		banner.hideComet()
+		SkyMood.set("day", DAWN_SECONDS)
 	end
 end
 
 function SkyEventController.init(_self: any)
 	banner = EventBanner.new()
+	countdownPop = Instance.new("UIScale")
+	countdownPop.Name = "CountdownPop"
+	countdownPop.Parent = banner.countdowns
 	HudController.mountTop(banner.countdowns, HudController.TopSlot.Countdowns)
 	HudController.mountTop(banner.comet, HudController.TopSlot.Comet)
 end

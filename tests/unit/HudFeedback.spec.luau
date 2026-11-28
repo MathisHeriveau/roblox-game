@@ -36,6 +36,22 @@ return function()
 			expect(HudFeedback.compare({ level = 1, coins = 250 }, { level = 1, coins = 50 }).coinsGained).to.equal(0)
 		end)
 
+		it("counts new Starlings at home (playtest: hatching was only a toast)", function()
+			local gained = HudFeedback.compare(
+				{ level = 1, coins = 0, starlings = 2 },
+				{ level = 1, coins = 0, starlings = 3 }
+			)
+			expect(gained.starlingsGained).to.equal(1)
+			-- A rebirth or a raid empties pedestals silently.
+			local lost = HudFeedback.compare(
+				{ level = 9, coins = 0, starlings = 6 },
+				{ level = 1, coins = 0, starlings = 0 }
+			)
+			expect(lost.starlingsGained).to.equal(0)
+			-- Callers that do not track Starlings never get a celebration.
+			expect(HudFeedback.compare({ level = 1, coins = 0 }, { level = 1, coins = 0 }).starlingsGained).to.equal(0)
+		end)
+
 		it("does not celebrate the level reset of a rebirth", function()
 			expect(HudFeedback.compare({ level = 30, coins = 2e6 }, { level = 1, coins = 0 }).levelUp).to.equal(nil)
 		end)

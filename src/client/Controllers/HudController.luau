@@ -3,8 +3,8 @@
 	HudController — the always-visible HUD: coins & income, the star level badge & XP (top of the
 	left column, UI/HudLayout), carried shards, the candy SHOP / REBIRTH buttons ("!" when
 	something is affordable) and the zone banner shown when walking into another zone. Hidden
-	behind the title screen until PLAY. Level ups (toast + chime) and coin gains pop their widget
-	(Hud/HudFeedback decides).
+	behind the title screen until PLAY. Level ups (toast + chime) and coin gains pop their widget,
+	a new Starling at home chimes with a golden ring (Hud/HudFeedback decides).
 
 	Owns the top-centre column, a vertical stack where other controllers mount their banners
 	(`HudController.mountTop(item, HudController.TopSlot.X)`, from their init()): sky event
@@ -36,6 +36,7 @@ local StateController = require(script.Parent.StateController)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TitleController = require(script.Parent.TitleController)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
+local Vfx = require(script.Parent.Parent.Effects.Vfx)
 local ZoneAnnouncer = require(script.Parent.Parent.Hud.ZoneAnnouncer)
 local ZoneBanner = require(script.Parent.Parent.UI.Components.ZoneBanner)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
@@ -79,7 +80,7 @@ local function pop(target: UIScale, peak: number)
 end
 
 local function celebrate(state: PlayerState)
-	local current = { level = state.level, coins = state.coins }
+	local current = { level = state.level, coins = state.coins, starlings = state.starlings }
 	local feedback = HudFeedback.compare(previous, current)
 	previous = current
 	if feedback.coinsGained > 0 then
@@ -90,6 +91,15 @@ local function celebrate(state: PlayerState)
 		pop(levelPop, 1.35)
 		Sfx.chime(0.55)
 		NotificationController.show(`⭐ LEVEL UP! You are level {level}!`, "success")
+	end
+	-- A Starling hatched at home: a chime and a golden ring where you stand (the toast says which).
+	if feedback.starlingsGained > 0 then
+		Sfx.chime(0.5)
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			Vfx.shockwave(root.Position - Vector3.new(0, 2.5, 0), Theme.Color.Gold, 12)
+		end
 	end
 end
 

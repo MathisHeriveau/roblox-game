@@ -19,6 +19,8 @@ local Sfx = {
 	CLICK = "rbxasset://sounds/volume_slider.ogg",
 	BUMP = "rbxasset://sounds/action_jump.mp3",
 	HURT = "rbxasset://sounds/ouch.ogg",
+	-- The falling whistle: meteor showers (pitched up), the escape boost.
+	WHISTLE = "rbxasset://sounds/action_falling.ogg",
 }
 
 -- Sound effects can be muted in ⚙️ Settings.
