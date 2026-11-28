@@ -74,16 +74,16 @@ return function()
 	end)
 
 	describe("ShopViews.canvasOffset", function()
-		it("converts screen pixels to canvas units through the UI scale", function()
-			-- Header 36 units tall drawn 28.3 px tall (UIScale 0.79): 342 px down = 435 units.
-			expect(ShopViews.canvasOffset(342.3, 36, 28.3, 0)).to.be.near(435.4, 0.5)
-			expect(ShopViews.canvasOffset(100, 36, 36, 50)).to.equal(150)
+		-- Studio: CanvasPosition is in screen pixels (max = AbsoluteCanvasSize - AbsoluteWindowSize).
+		it("adds the header's on-screen offset to the current scroll", function()
+			expect(ShopViews.canvasOffset(342.3, 0)).to.be.near(342.3, 1e-9)
+			expect(ShopViews.canvasOffset(100, 50)).to.equal(150)
 		end)
 
 		it("never scrolls above the top and ignores broken layouts", function()
-			expect(ShopViews.canvasOffset(-500, 36, 36, 100)).to.equal(0)
-			expect(ShopViews.canvasOffset(100, 36, 0, 42)).to.equal(42)
-			expect(ShopViews.canvasOffset(0 / 0, 36, 36, 42)).to.equal(42)
+			expect(ShopViews.canvasOffset(-500, 100)).to.equal(0)
+			expect(ShopViews.canvasOffset(0 / 0, 42)).to.equal(42)
+			expect(ShopViews.canvasOffset(math.huge, 42)).to.equal(42)
 		end)
 	end)
 end

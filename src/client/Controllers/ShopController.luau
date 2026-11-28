@@ -108,20 +108,18 @@ local function section(key: string, text: string, order: number)
 	sections[key] = label
 end
 
--- Scrolls the list so the `key` section header sits at the top (once the layout has run).
-local function scrollTo(key: string?)
+-- Scrolls the list so the `key` section header sits at the top (as far as the canvas allows),
+-- once the layout has run and, when the shop just opened, once its bounce has finished: the
+-- engine clamps CanvasPosition to the canvas size at that moment.
+local function scrollTo(key: string?, afterSeconds: number)
 	local header = if key then sections[key] else nil
 	if header == nil then
 		list.CanvasPosition = Vector2.zero
 		return
 	end
-	task.defer(function()
-		local offset = ShopViews.canvasOffset(
-			header.AbsolutePosition.Y - list.AbsolutePosition.Y,
-			header.Size.Y.Offset,
-			header.AbsoluteSize.Y,
-			list.CanvasPosition.Y
-		)
+	task.delay(afterSeconds, function()
+		local offset =
+			ShopViews.canvasOffset(header.AbsolutePosition.Y - list.AbsolutePosition.Y, list.CanvasPosition.Y)
 		list.CanvasPosition = Vector2.new(0, offset)
 	end)
 end
@@ -147,7 +145,7 @@ function ShopController.open(focus: string?)
 	if not wasOpen then
 		Motion.popIn(scale)
 	end
-	scrollTo(focus)
+	scrollTo(focus, if wasOpen then 0 else Motion.POP_SECONDS + 0.05)
 end
 
 function ShopController.openAt(focus: string): () -> ()

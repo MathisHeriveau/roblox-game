@@ -12,7 +12,10 @@
 
 local TweenService = game:GetService("TweenService")
 
-local Motion = {}
+local Motion = {
+	-- How long Motion.popIn bounces: layout that depends on the final size waits this long.
+	POP_SECONDS = 0.24,
+}
 
 type Style = "pop" | "press" | "release" | "pulse"
 
@@ -23,7 +26,7 @@ local function style(name: Style): TweenInfo?
 	if styles == nil then
 		local ok, built = pcall(function(): { [Style]: TweenInfo }
 			return {
-				pop = TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				pop = TweenInfo.new(Motion.POP_SECONDS, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 				press = TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				release = TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 				pulse = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),

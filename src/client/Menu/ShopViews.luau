@@ -5,7 +5,7 @@
 
 	  ShopViews.upgrade(upgrade)(state) / ShopViews.zone(zone)(state) / ShopViews.rebirth(state)
 	      -> ShopCard.CardView
-	  ShopViews.canvasOffset(pixelOffset, localHeight, pixelHeight, currentCanvas) -> number
+	  ShopViews.canvasOffset(pixelOffset, currentCanvas) -> number
 
 	Locked cards still show their price ("🔒 💰 8K"): a goal you can see is a goal you play for
 	(playtest 2026-11-28 #8: locked zones only showed a padlock).
@@ -140,16 +140,17 @@ end
 
 --[[
 	Canvas position that brings a list child `pixelOffset` screen pixels below the list's top edge
-	to the top. AbsolutePosition is in screen pixels (after every UIScale, including the bounce of
-	a panel that is still opening) while CanvasPosition is in the list's own units: the child's
-	local height over its pixel height converts one to the other. Playtest: REBIRTH opened the shop
-	with the rebirth card cut off, because the offset was used unconverted (UIScale 0.79 x 0.82).
+	to the top. CanvasPosition is in screen pixels too (its maximum is AbsoluteCanvasSize minus
+	AbsoluteWindowSize), and the engine clamps it when it is set: the caller must scroll once the
+	panel has its final size. Playtest: REBIRTH opened the shop with the rebirth card cut off,
+	because the scroll ran mid-bounce (UIScale 0.79 x 0.82) and stayed clamped to that smaller
+	canvas when the panel grew.
 ]]
-function ShopViews.canvasOffset(pixelOffset: number, localHeight: number, pixelHeight: number, current: number): number
-	if pixelHeight <= 0 or localHeight <= 0 or pixelOffset ~= pixelOffset then
+function ShopViews.canvasOffset(pixelOffset: number, current: number): number
+	if pixelOffset ~= pixelOffset or pixelOffset == math.huge or pixelOffset == -math.huge then
 		return current
 	end
-	return math.max(0, current + pixelOffset * localHeight / pixelHeight)
+	return math.max(0, current + pixelOffset)
 end
 
 return table.freeze(ShopViews)
