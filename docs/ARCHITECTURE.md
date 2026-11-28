@@ -56,6 +56,7 @@ Server (src/server/init.server.luau)
   BumpService         RequestBump: nearest valid carrier drops a shard + knockback
   HazardService       lava damage and void deaths (4 Hz, position based)
   LeaderstatsService  player list columns: Coins, Level, Rebirths
+  PetService          Player attributes PetRarity / PetShiny: the best Starling, which follows them
   PlayerStateService  pushes PlayerState snapshots (coalesced), answers GetPlayerState
 
 Client (src/client/init.client.luau)
@@ -71,6 +72,7 @@ Client (src/client/init.client.luau)
   HomeGuideController    golden beam to your base while carrying
   SkyEventController     meteor/comet visuals, countdowns, comet banner (mounted in the HUD column)
   HatchController        the hatch reveal (3D Starling, giant rarity, confetti; big ones announced to all)
+  PetController          every player's best Starling follows them (local models, Effects/PetFollow)
   InputController        bump (F / gamepad X / touch button), applies received knockback
   JumpPadController      jump pad launches (held flight)
   AmbientController      Starling bobbing, shard spin, 🔒 badges on shards of locked zones
@@ -186,6 +188,7 @@ locks and distance on the server.
 | Shards (tag `Shard`, crystals `ShardCrystal`) | `ShardId`, `Rarity`, `Shiny`, `Tier`, `IsComet`, `HolderUserId` | AmbientController (spin, 🔒 badges) |
 | Starlings (tag `Starling`, built by `Shared/Game/StarlingBuilder`) | — | AmbientController (bobbing); the Index and the hatch reveal build untagged copies in ViewportFrames (`UI/Components/StarlingViewport`, rebuilt once the mesh template replicates) |
 | `Player.leaderstats` | `Coins`, `Level`, `Rebirths` | player list, 🏆 Top panel |
+| `Player` | `PetRarity` (0 = none), `PetShiny` | PetController (the pet that follows each player) |
 | Jump pads (tag `JumpPad`) | `LaunchVelocity`, `FlightTime`, `Island`, `Kind` | JumpPadController |
 | `Workspace.Map` | `Seed` | tests, debugging |
 
