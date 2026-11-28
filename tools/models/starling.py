@@ -375,7 +375,8 @@ def main():
         filepath=os.path.join(args.out, "starling.fbx"),
         use_selection=True,
         apply_scale_options="FBX_SCALE_ALL",
-        axis_forward="-Z",
+        # The face is modelled on Blender's -Y (front view); Roblox fronts are -Z.
+        axis_forward="Z",
         axis_up="Y",
         use_mesh_modifiers=True,
         mesh_smooth_type="FACE",
@@ -389,7 +390,8 @@ def main():
         print(f"  {name}: {tris} triangles")
     print("  total:", total)
     if args.luau:
-        luau_mesh.export(list(pieces.values()), args.luau, "Starling", "tools/models/starling.py")
+        # Face on Roblox -Z like StarlingBuilder's Part Starlings and the pedestal anchors.
+        luau_mesh.export(list(pieces.values()), args.luau, "Starling", "tools/models/starling.py", turn=180)
     if args.render:
         os.makedirs(os.path.dirname(args.render), exist_ok=True)
         render_preview(os.path.abspath(args.render), pieces)

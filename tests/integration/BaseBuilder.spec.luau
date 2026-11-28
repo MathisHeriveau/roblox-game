@@ -39,6 +39,17 @@ return function()
 			expect(refs.vaultLabel.Text).to.equal("💰 0")
 		end)
 
+		it("turns Starlings towards the entrance (playtest: they all faced the back wall)", function()
+			-- The open front of a plot (collect pad, spawn) is its local -Z, StarlingBuilder's front.
+			local front = refs.cframe.LookVector
+			local collectPad = refs.model:FindFirstChild("CollectPad", true) :: BasePart
+			local pad = refs.cframe:PointToObjectSpace(collectPad.CFrame.Position)
+			expect(pad.Z < 0).to.equal(true)
+			for _, anchor in refs.starlingAnchors do
+				expect(anchor.LookVector:Dot(front) > 0.99).to.equal(true)
+			end
+		end)
+
 		it("floats Starling anchors above their pedestals", function()
 			for index, pedestal in refs.pedestals do
 				local anchor = refs.starlingAnchors[index]

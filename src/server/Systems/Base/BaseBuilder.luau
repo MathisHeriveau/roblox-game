@@ -194,8 +194,9 @@ function BaseBuilder.build(plot: BaseLayout.Plot, parent: Instance): PlotRefs
 		steal.Enabled = false
 		steal.Parent = pedestal
 		table.insert(stealPrompts, steal)
-		-- Starlings face the entrance (local -Z), floating above the pedestal.
-		table.insert(anchors, base * CFrame.new(0, PEDESTAL_HEIGHT + 2.4, 0) * CFrame.Angles(0, math.pi, 0))
+		-- Starlings face the entrance (local -Z, StarlingBuilder's front), floating above the
+		-- pedestal. (A half turn here used to make every Starling face the back wall.)
+		table.insert(anchors, base * CFrame.new(0, PEDESTAL_HEIGHT + 2.4, 0))
 	end
 
 	local starlings = Instance.new("Folder")

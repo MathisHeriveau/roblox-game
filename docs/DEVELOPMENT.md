@@ -47,6 +47,8 @@ Before publishing: Studio > File > Experience Settings > Security > **Allow Mesh
 (free). Without it the published game keeps the Part fallbacks (MeshService logs a warning).
 A model placed by hand in `ReplicatedStorage.Models` (e.g. an imported FBX saved to
 `assets/models/roblox/Starling.rbxm`) overrides the generated one of the same name.
+Models face -Z (Roblox's front), like the Part builders; `luau_mesh.export(..., turn=180)`
+turns a model whose front was modelled on Blender's -Y.
 
 ## Working with Claude Code
 
