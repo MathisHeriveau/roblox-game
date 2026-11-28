@@ -2,8 +2,8 @@
 --[[
 	ShopController — the shop panel: upgrades, zone unlocks and rebirth.
 
-	Displays prices and effects computed with Shared/Game/Economy from the server-sent state, and
-	sends purchase *requests*; the server re-checks everything. Opens with the HUD buttons, the
+	Displays the cards computed by Menu/ShopViews from the server-sent state, and sends purchase
+	*requests*; the server re-checks everything. Opens with the HUD buttons, the
 	"+" on the coin pill, or the B key; B, the X, a click outside, gamepad B or Escape close it.
 	Purchase results show on the shop's own status line: toasts are drawn under the shop
 	(UI/Layers).
@@ -16,15 +16,13 @@ local Workspace = game:GetService("Workspace")
 
 local ClientNet = require(ReplicatedStorage.Shared.Net.ClientNet)
 local Create = require(script.Parent.Parent.UI.Create)
-local Economy = require(ReplicatedStorage.Shared.Game.Economy)
-local Format = require(ReplicatedStorage.Shared.Game.Format)
 local Layers = require(script.Parent.Parent.UI.Layers)
 local Modal = require(script.Parent.Parent.UI.Modal)
 local Motion = require(script.Parent.Parent.UI.Motion)
 local PlayerStateTypes = require(ReplicatedStorage.Shared.Types.PlayerState)
-local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local ShopCard = require(script.Parent.Parent.UI.Components.ShopCard)
+local ShopViews = require(script.Parent.Parent.Menu.ShopViews)
 local StateController = require(script.Parent.StateController)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local TitleController = require(script.Parent.TitleController)
@@ -51,117 +49,6 @@ local status: TextLabel
 local statusToken = 0
 local entries: { CardEntry } = {}
 local busy = false
-
-local function number(value: number): string
-	-- Magnet radius has decimals; everything else is whole.
-	return if value == math.floor(value) then Format.compact(value) else string.format("%.1f", value)
-end
-
-local function costButton(cost: number, coins: number): (string, string)
-	return `💰 {Format.compact(cost)}`, if coins >= cost then "buy" else "poor"
-end
-
-local function upgradeView(upgrade: Upgrades.Upgrade): (PlayerState) -> ShopCard.CardView
-	return function(state)
-		local level = (state.upgrades :: any)[upgrade.id] :: number
-		local current = Economy.upgradeEffect(upgrade.id, level)
-		local cost = Economy.upgradeCost(upgrade.id, level)
-		if cost == nil then
-			return {
-				icon = upgrade.icon,
-				title = upgrade.name,
-				description = `{upgrade.description}: {number(current)}`,
-				level = `Level {level} / {upgrade.maxLevel} · MAXED`,
-				buttonText = "MAX",
-				state = "max",
-			}
-		end
-		local text, buttonState = costButton(cost, state.coins)
-		return {
-			icon = upgrade.icon,
-			title = upgrade.name,
-			description = `{upgrade.description}: {number(current)} → {number(
-				Economy.upgradeEffect(upgrade.id, level + 1)
-			)}`,
-			level = `Level {level} / {upgrade.maxLevel}`,
-			buttonText = text,
-			state = buttonState,
-		}
-	end
-end
-
-local function bestRarity(zone: Zones.Zone): string
-	local best = 1
-	for id, weight in zone.weights do
-		if weight > 0 then
-			best = id
-		end
-	end
-	return Rarities.get(best).name
-end
-
-local function zoneView(zone: Zones.Zone): (PlayerState) -> ShopCard.CardView
-	return function(state)
-		local base = {
-			icon = zone.icon,
-			title = zone.name,
-			description = `Shards up to {bestRarity(zone)} rarity`,
-			level = `Zone {zone.tier}`,
-		}
-		if zone.tier <= state.zoneTier then
-			return {
-				icon = base.icon,
-				title = base.title,
-				description = base.description,
-				level = base.level,
-				buttonText = "UNLOCKED",
-				state = "owned",
-			}
-		elseif zone.tier > state.zoneTier + 1 then
-			return {
-				icon = base.icon,
-				title = base.title,
-				description = `Unlock {Zones.get(zone.tier - 1).name} first`,
-				level = base.level,
-				buttonText = "🔒",
-				state = "locked",
-			}
-		end
-		local text, buttonState = costButton(zone.unlockCost, state.coins)
-		return {
-			icon = base.icon,
-			title = base.title,
-			description = base.description,
-			level = base.level,
-			buttonText = text,
-			state = buttonState,
-		}
-	end
-end
-
-local function rebirthView(state: PlayerState): ShopCard.CardView
-	local nextMultiplier = Economy.multiplier(state.rebirths + 1, state.indexCount)
-	local lastZone = Zones.get(Zones.COUNT)
-	if state.zoneTier < Zones.COUNT then
-		return {
-			icon = "🌟",
-			title = "Rebirth",
-			description = `Unlock {lastZone.name} to rebirth`,
-			level = `Rebirths: {state.rebirths} · income x{state.multiplier}`,
-			buttonText = "🔒",
-			state = "locked",
-		}
-	end
-	local text, buttonState = costButton(state.rebirthCost, state.coins)
-	return {
-		icon = "🌟",
-		title = "Rebirth",
-		description = `Reset progress, earn x{nextMultiplier} income forever`,
-		level = `Rebirths: {state.rebirths} · income x{state.multiplier}`,
-		buttonText = text,
-		state = buttonState,
-	}
-end
 
 local function render(state: PlayerState?)
 	if state == nil then
@@ -229,8 +116,13 @@ local function scrollTo(key: string?)
 		return
 	end
 	task.defer(function()
-		local offset = header.AbsolutePosition.Y - list.AbsolutePosition.Y + list.CanvasPosition.Y
-		list.CanvasPosition = Vector2.new(0, math.max(0, offset))
+		local offset = ShopViews.canvasOffset(
+			header.AbsolutePosition.Y - list.AbsolutePosition.Y,
+			header.Size.Y.Offset,
+			header.AbsoluteSize.Y,
+			list.CanvasPosition.Y
+		)
+		list.CanvasPosition = Vector2.new(0, offset)
 	end)
 end
 
@@ -379,20 +271,20 @@ function ShopController.init(_self: any)
 	end
 	section("upgrades", "⚡ UPGRADES", nextOrder())
 	for _, upgrade in Upgrades.list do
-		addCard(nextOrder(), upgradeView(upgrade), function()
+		addCard(nextOrder(), ShopViews.upgrade(upgrade), function()
 			buy("upgrade", upgrade.id)
 		end)
 	end
 	section("zones", "🗺️ ZONES", nextOrder())
 	for _, zone in Zones.list do
 		if zone.tier > 1 then
-			addCard(nextOrder(), zoneView(zone), function()
+			addCard(nextOrder(), ShopViews.zone(zone), function()
 				buy("zone", zone.key)
 			end)
 		end
 	end
 	section("rebirth", "🌟 REBIRTH", nextOrder())
-	addCard(nextOrder(), rebirthView, function()
+	addCard(nextOrder(), ShopViews.rebirth, function()
 		buy("rebirth", nil)
 	end)
 end
