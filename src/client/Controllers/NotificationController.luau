@@ -18,15 +18,19 @@ local Workspace = game:GetService("Workspace")
 
 local ClientNet = require(ReplicatedStorage.Shared.Net.ClientNet)
 local Create = require(script.Parent.Parent.UI.Create)
+local HeldToasts = require(script.Parent.Parent.Hud.HeldToasts)
 local Layers = require(script.Parent.Parent.UI.Layers)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Settings = require(script.Parent.Parent.Settings)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
 local Theme = require(script.Parent.Parent.UI.Theme)
+local TitleController = require(script.Parent.TitleController)
 local Toast = require(script.Parent.Parent.UI.Components.Toast)
 
 local MAX_TOASTS = 4
 local LIFETIME_SECONDS = 3.2
+-- Toasts received while the title screen shows, replayed when PLAY closes it.
+local held = HeldToasts.new(MAX_TOASTS)
 local POP_SECONDS = 0.18
 -- Distance from the bottom of the screen to the newest toast: clears the carry pill and its hint.
 local BOTTOM_OFFSET = 128
@@ -192,7 +196,18 @@ function NotificationController.start(_self: any)
 		if type(data.text) ~= "string" or #data.text > 200 or type(data.style) ~= "string" then
 			return
 		end
-		NotificationController.show(data.text, data.style, if type(data.rarity) == "number" then data.rarity else nil)
+		local rarity = if type(data.rarity) == "number" then data.rarity else nil
+		-- The title screen covers the toasts: keep them for PLAY instead of letting them expire.
+		if TitleController.isShowing() then
+			HeldToasts.hold(held, { text = data.text, style = data.style, rarity = rarity })
+		else
+			NotificationController.show(data.text, data.style, rarity)
+		end
+	end)
+	TitleController.closed:connect(function()
+		for _, toast in HeldToasts.take(held) do
+			NotificationController.show(toast.text, toast.style, toast.rarity)
+		end
 	end)
 end
 

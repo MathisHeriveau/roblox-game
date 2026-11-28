@@ -11,8 +11,8 @@ local Controllers = script.Controllers
 
 Lifecycle.boot({
 	require(Controllers.StateController),
-	require(Controllers.NotificationController),
 	require(Controllers.TitleController),
+	require(Controllers.NotificationController),
 	require(Controllers.ShopController),
 	require(Controllers.MenuController),
 	require(Controllers.HudController),

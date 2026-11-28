@@ -5,8 +5,8 @@
 
 	While it shows, the character controls and the Roblox chat window are disabled and the
 	HUD/menu ScreenGuis registered with `TitleController.hideWhileShowing(gui)` (from their init())
-	stay hidden. PLAY gives the camera back to the character, behind it, and reveals them. Must
-	boot before any controller that registers.
+	stay hidden. PLAY gives the camera back to the character, behind it, and reveals them, then
+	fires `TitleController.closed` (once). Must boot before any controller that registers.
 ]]
 
 local Players = game:GetService("Players")
@@ -22,6 +22,7 @@ local Layers = require(script.Parent.Parent.UI.Layers)
 local Logo = require(script.Parent.Parent.UI.Components.Logo)
 local PillButton = require(script.Parent.Parent.UI.Components.PillButton)
 local Sfx = require(script.Parent.Parent.Effects.Sfx)
+local Signal = require(ReplicatedStorage.Shared.Utils.Signal)
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 
@@ -36,6 +37,8 @@ local PLAY_CAMERA_DISTANCE = 14
 
 local TitleController = {
 	name = "TitleController",
+	-- Fired once, when PLAY closes the title screen.
+	closed = Signal.new() :: Signal.Signal<()>,
 }
 
 local showing = true
@@ -136,6 +139,7 @@ local function play()
 		target.Enabled = true
 	end
 	table.clear(hidden)
+	TitleController.closed:fire()
 
 	local slide = TweenService:Create(
 		content,
