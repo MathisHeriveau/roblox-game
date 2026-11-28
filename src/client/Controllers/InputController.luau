@@ -70,6 +70,8 @@ local function onKnockback(direction: unknown)
 	humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
 	root:ApplyImpulse((flat.Unit * force + Vector3.new(0, force * 0.5, 0)) * root.AssemblyMass)
 	Sfx.play(Sfx.HURT, 0.6)
+	-- The escape boost kicks in (server): a quick high whoosh says "run!".
+	Sfx.play(Sfx.WHISTLE, 0.35, 2.2)
 end
 
 function InputController.init(_self: any)
