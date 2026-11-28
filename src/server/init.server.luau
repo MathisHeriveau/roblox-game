@@ -14,6 +14,7 @@ Lifecycle.boot({
 	require(Services.WorldService),
 	require(Services.PlayerDataService),
 	require(Services.MapService),
+	require(Services.MovementService),
 	require(Services.BaseService),
 	require(Services.ShardService),
 	require(Services.SkyEventService),

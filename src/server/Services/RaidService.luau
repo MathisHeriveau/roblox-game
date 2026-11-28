@@ -30,6 +30,7 @@ local Signal = require(ReplicatedStorage.Shared.Utils.Signal)
 local Server = ServerScriptService.Server
 local BaseService = require(Server.Services.BaseService)
 local CharacterService = require(Server.Services.CharacterService)
+local MovementService = require(Server.Services.MovementService)
 local Notifier = require(Server.Systems.Notifier)
 local PlayerDataService = require(Server.Services.PlayerDataService)
 local RaidRules = require(Server.Systems.Raid.RaidRules)
@@ -214,6 +215,10 @@ local function onStealRequested(thief: Player, owner: Player, index: number)
 	if root == nil or humanoid == nil or head == nil or ownerData == nil or pedestal == nil then
 		return
 	end
+	-- A thief who teleported or sped to the pedestal cannot steal (MovementService).
+	if not MovementService.verify(thief) then
+		return
+	end
 	local starling = ownerData.starlings[index]
 	local ok, refusal = RaidRules.canSteal({
 		thiefUserId = thief.UserId,
@@ -268,7 +273,7 @@ local function tick()
 		local root, humanoid = rootOf(thief)
 		if root == nil or humanoid == nil or humanoid.Health <= 0 then
 			sendHome(transit, "You dropped the Starling: it flew home", `🛡️ Your {label(transit)} came back home`)
-		elseif BaseService.isInOwnPlot(thief, root.Position) then
+		elseif BaseService.isInOwnPlot(thief, root.Position) and MovementService.verify(thief) then
 			complete(transit, root)
 		end
 	end

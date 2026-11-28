@@ -72,6 +72,15 @@ function RaidRules.canLock(isOwner: boolean, lockedUntil: number, now: number): 
 	return isOwner and now >= lockedUntil
 end
 
+-- Prompt slack over its MaxActivationDistance (the server sees positions a little late).
+local REACH_SLACK = 4
+
+-- Whether a player `distance` studs away could really have used a prompt of `maxDistance`:
+-- exploit tools fire prompts from anywhere (playtest audit: remote base locking).
+function RaidRules.withinReach(distance: number, maxDistance: number): boolean
+	return distance == distance and distance >= 0 and distance <= maxDistance + REACH_SLACK
+end
+
 function RaidRules.isLocked(lockedUntil: number, now: number): boolean
 	return now < lockedUntil
 end

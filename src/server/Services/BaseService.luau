@@ -270,6 +270,22 @@ function BaseService.init(_self: any)
 				Notifier.send(player, "Only the owner can lock this base", "warning")
 				return
 			end
+			-- Exploit tools trigger prompts from anywhere: lock only from the console.
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local console = refs.lockPrompt.Parent
+			if
+				root == nil
+				or not root:IsA("BasePart")
+				or console == nil
+				or not console:IsA("BasePart")
+				or not RaidRules.withinReach(
+					(root.Position - console.Position).Magnitude,
+					refs.lockPrompt.MaxActivationDistance
+				)
+			then
+				return
+			end
 			if not RaidRules.canLock(true, lockedUntil[player] or 0, serverNow()) then
 				Notifier.send(player, "Your base is already locked", "info")
 				return

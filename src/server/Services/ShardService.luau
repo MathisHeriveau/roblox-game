@@ -7,6 +7,8 @@
 	    clients; zone locks, capacity and drop-protection are checked by ShardRules;
 	  - delivery happens when a carrier stands in their own base; each shard's trip must be
 	    physically plausible (anti-teleport), otherwise it is discarded and logged;
+	  - neither happens while MovementService does not trust the player's position (speed,
+	    teleport and fly hacks gain no time: they wait as long as the honest trip would take);
 	  - carried shards fall to the ground on death, on bumps and when the player leaves.
 
 	Public API (server only):
@@ -32,6 +34,7 @@ local Server = ServerScriptService.Server
 local BaseService = require(Server.Services.BaseService)
 local MapLayout = require(Server.Systems.Map.MapLayout)
 local MapService = require(Server.Services.MapService)
+local MovementService = require(Server.Services.MovementService)
 local Notifier = require(Server.Systems.Notifier)
 local PlayerDataService = require(Server.Services.PlayerDataService)
 local ServerConfig = require(Server.ServerConfig)
@@ -257,11 +260,13 @@ local function tick()
 		if root and humanoid and data then
 			lastPositions[player] = root.Position
 			local alive = humanoid.Health > 0
+			-- An untrusted position (MovementService) neither picks up nor delivers.
+			local canAct = alive and MovementService.verify(player)
 			local list = carried[player] or {}
 			local capacity = Economy.capacity(data.upgrades.carry)
 			local radius = Economy.magnetRadius(data.upgrades.magnet)
 
-			if alive and not pickupBlocked[player] and #list < capacity then
+			if canAct and not pickupBlocked[player] and #list < capacity then
 				for _, shard in shards do
 					if shard.holder == nil then
 						local ok = ShardRules.canPickup({
@@ -288,7 +293,7 @@ local function tick()
 				end
 			end
 
-			if alive and #(carried[player] or {}) > 0 and BaseService.isInOwnPlot(player, root.Position) then
+			if canAct and #(carried[player] or {}) > 0 and BaseService.isInOwnPlot(player, root.Position) then
 				deliver(player, root, Economy.walkSpeed(data.upgrades.speed), now)
 			end
 		end

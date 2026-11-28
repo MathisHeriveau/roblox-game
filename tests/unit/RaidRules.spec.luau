@@ -75,4 +75,18 @@ return function()
 			expect(RaidRules.findStarling(list, 6, false)).to.equal(nil)
 		end)
 	end)
+
+	describe("RaidRules.withinReach", function()
+		it("accepts the prompt distance plus a little lag", function()
+			expect(RaidRules.withinReach(9, 10)).to.equal(true)
+			expect(RaidRules.withinReach(13.5, 10)).to.equal(true)
+		end)
+
+		it("refuses prompts fired from across the map (exploit tools) and broken distances", function()
+			expect(RaidRules.withinReach(80, 10)).to.equal(false)
+			expect(RaidRules.withinReach(0 / 0, 10)).to.equal(false)
+			expect(RaidRules.withinReach(-1, 10)).to.equal(false)
+			expect(RaidRules.withinReach(math.huge, 10)).to.equal(false)
+		end)
+	end)
 end

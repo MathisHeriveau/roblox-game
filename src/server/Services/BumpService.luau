@@ -19,6 +19,7 @@ local Guard = require(ReplicatedStorage.Shared.Utils.Guard)
 local Server = ServerScriptService.Server
 local BaseService = require(Server.Services.BaseService)
 local CharacterService = require(Server.Services.CharacterService)
+local MovementService = require(Server.Services.MovementService)
 local Notifier = require(Server.Systems.Notifier)
 local PlayerDataService = require(Server.Services.PlayerDataService)
 local RaidService = require(Server.Services.RaidService)
@@ -28,6 +29,10 @@ local ShardRules = require(Server.Systems.Shards.ShardRules)
 local ShardService = require(Server.Services.ShardService)
 
 local bump = GameConfig.Bump
+-- The knockback (client-applied) throws the victim ~25 studs: MovementService allows this much
+-- extra distance for this long, so the victim's own movement checks keep trusting them.
+local KNOCKBACK_STUDS = 40
+local KNOCKBACK_SECONDS = 3
 
 local BumpService = {
 	name = "BumpService",
@@ -79,6 +84,10 @@ local function onBump(attacker: Player)
 	then
 		return
 	end
+	-- No teleport-bumps: the attacker's position must be one they could have walked to.
+	if not MovementService.verify(attacker) then
+		return
+	end
 
 	local candidates: { ShardRules.BumpCandidate } = {}
 	local rootsByUserId: { [number]: BasePart } = {}
@@ -119,6 +128,7 @@ local function onBump(attacker: Player)
 		ShardService.dropTop(target, targetRoot.Position + direction * 3, target.UserId)
 	end
 
+	MovementService.grant(target, KNOCKBACK_STUDS, KNOCKBACK_SECONDS)
 	ServerNet.fireClient("Knockback", target, direction)
 	-- Escape boost: the victim gets a short speed burst (and a trail everyone sees) to get away.
 	CharacterService.boost(target, "escape", bump.EscapeBoostFactor, bump.EscapeBoostSeconds)
