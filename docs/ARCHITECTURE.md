@@ -70,6 +70,7 @@ Client (src/client/init.client.luau)
   BaseController         own plot, prompt filtering, base lock pill
   HomeGuideController    golden beam to your base while carrying
   SkyEventController     meteor/comet visuals, countdowns, comet banner (mounted in the HUD column)
+  HatchController        the hatch reveal (3D Starling, giant rarity, confetti; big ones announced to all)
   InputController        bump (F / gamepad X / touch button), applies received knockback
   JumpPadController      jump pad launches (held flight)
   AmbientController      Starling bobbing, shard spin, 🔒 badges on shards of locked zones
@@ -87,6 +88,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `Config/Zones` | Hub + 4 zones (Meadow, Crystal Desert, Lava Fields, Floating Sky Islands): rings, warp, unlock costs, rarity weights. `tierAt(x, z)` is shared by client and server. |
 | `Config/Rarities`, `Config/Upgrades` | Six rarities (income, xp, colours; ids persisted). Speed, Backpack, Magnet, Pedestals upgrades (ids persisted). |
 | `Game/Economy` | Every number of the progression: income, upgrade costs/effects, deliveries (hatch or sell), zone unlocks, rebirth, XP levels, offline earnings. Mutating functions validate first and error inside `PlayerDataService.update`. |
+| `Game/HatchHype` | How big a hatch is: reveal tier, title, duration, shake, confetti, pitch; the best hatch of a delivery; whether the whole server hears about it (Legendary+ or shiny Rare+). |
 | `Game/Format`, `Game/RarityRoll`, `Game/ShardVisuals` | Safe number/time formatting; weighted rolls on an injected Prng; tags and visual constants shared by builders and client animation. |
 | `Net/Remotes`, `Net/ClientNet` | Declaration of every channel (below); client API (`onEvent`, `fireServer`, `invoke` never throws). |
 | `Types/PlayerState` | The client-visible projection of player data + runtime facts, and its validator. |
@@ -168,7 +170,7 @@ The island is built during `init()` so terrain, plots and spawns exist before an
 | `RequestBump` | Event | Client → server | `Guard.tuple()` (server picks the target) | 3 burst, 1/s |
 | `SetSetting` | Event | Client → server | `key ∈ PlayerSettings.KEYS`, `value` boolean, exact arity (only affects the sender's own client) | 6 burst, 1/s |
 | `Notify` | Event | Server → client | client checks types and length | n/a |
-| `WorldEvent` | Event | Server → client(s) | cosmetic only (`meteors`, `cometWarning`, `cometImpact`, `raid`, `bump`) | n/a |
+| `WorldEvent` | Event | Server → client(s) | cosmetic only (`meteors`, `cometWarning`, `cometImpact`, `raid`, `bump`, `hatch`: to all only when `HatchHype.announces`) | n/a |
 | `Knockback` | Event | Server → one client | client applies a bounded impulse | n/a |
 
 Proximity prompts (Steal, Lock) are engine-validated triggers; their handlers re-check ownership,
@@ -181,7 +183,7 @@ locks and distance on the server.
 | `Workspace` | `NextMeteorAt`, `NextCometAt`, `CometZone` (server time) | countdowns |
 | `Workspace.Bases.Plot<n>` | `PlotIndex`, `OwnerUserId`, `LockedUntil` | BaseController (own plot, lock pill) |
 | Shards (tag `Shard`, crystals `ShardCrystal`) | `ShardId`, `Rarity`, `Shiny`, `Tier`, `IsComet`, `HolderUserId` | AmbientController (spin, 🔒 badges) |
-| Starlings (tag `Starling`, built by `Shared/Game/StarlingBuilder`) | — | AmbientController (bobbing); the Index builds untagged copies in ViewportFrames |
+| Starlings (tag `Starling`, built by `Shared/Game/StarlingBuilder`) | — | AmbientController (bobbing); the Index and the hatch reveal build untagged copies in ViewportFrames (`UI/Components/StarlingViewport`, rebuilt once the mesh template replicates) |
 | `Player.leaderstats` | `Coins`, `Level`, `Rebirths` | player list, 🏆 Top panel |
 | Jump pads (tag `JumpPad`) | `LaunchVelocity`, `FlightTime`, `Island`, `Kind` | JumpPadController |
 | `Workspace.Map` | `Seed` | tests, debugging |

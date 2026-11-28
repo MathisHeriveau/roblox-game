@@ -17,5 +17,11 @@ return function()
 			expect(Layers.BaseStatus < Layers.Toasts).to.equal(true)
 			expect(Layers.Toasts < Layers.Shop).to.equal(true)
 		end)
+
+		it("draws the hatch reveal over toasts, under panels and the title screen", function()
+			expect(Layers.Toasts < Layers.Reveal).to.equal(true)
+			expect(Layers.Reveal < Layers.Panels).to.equal(true)
+			expect(Layers.Reveal < Layers.Title).to.equal(true)
+		end)
 	end)
 end

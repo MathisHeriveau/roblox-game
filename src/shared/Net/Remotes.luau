@@ -45,8 +45,10 @@ local definitions: { [string]: Definition } = {
 	-- Server -> client. Payload: ({ text: string, style: string, rarity: number? }).
 	Notify = table.freeze({ kind = "Event", direction = "ServerToClient" } :: Definition),
 
-	-- Server -> client. Payload: ({ kind: "meteors" | "cometWarning" | "cometImpact" | "raid" | "bump", ... }).
+	-- Server -> client. Payload: ({ kind: "meteors" | "cometWarning" | "cometImpact" | "raid" | "bump" | "hatch", ... }).
 	-- Cosmetic triggers for VFX/SFX/banners; gameplay never depends on receiving them.
+	-- "hatch": { userId, rarity, shiny, count } — the deliverer's best hatch; sent to everyone
+	-- when HatchHype.announces it, otherwise to the deliverer only.
 	WorldEvent = table.freeze({ kind = "Event", direction = "ServerToClient" } :: Definition),
 
 	-- Server -> one client. Payload: (direction: Vector3). The bumped player's client applies it.
